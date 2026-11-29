@@ -123,10 +123,10 @@ def pipeline_config(config):
             ).strip():
                 result[runtime_key] = result[saved_key]
     stages = {
-        "translate": _stage_provider(result, "translate", "gemini-api"),
-        "polish": _stage_provider(result, "polish", "gemini-api"),
-        "pronouns": _stage_provider(result, "pronouns", "gemini-api"),
-        "review": _stage_provider(result, "review", "gemini-api"),
+        "translate": _stage_provider(result, "translate", "gemini-web"),
+        "polish": _stage_provider(result, "polish", "gemini-web"),
+        "pronouns": _stage_provider(result, "pronouns", "gemini-web"),
+        "review": _stage_provider(result, "review", "gemini-web"),
     }
     translate = stages["translate"]
     result["resolved_pipeline"] = "stage"

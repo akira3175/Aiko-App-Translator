@@ -311,6 +311,29 @@ class GeminiWebControlsTests(unittest.TestCase):
         self.assertTrue(select_custom_model(driver, "5.0 Ultra"))
         self.assertIs(future, driver.clicked[-1])
 
+    def test_skips_reselecting_when_4_hydrogen_is_already_current(self):
+        driver = _GeminiDriver(primary="4 Hydrogen", secondary="Trung bình")
+        self.assertTrue(select_thinking_model(driver, preferred="hydrogen"))
+        self.assertEqual([], driver.clicked)
+
+    def test_switches_to_4_hydrogen_from_argon_and_flash_when_available(self):
+        for primary in ("Argon", "3.8 Flash"):
+            with self.subTest(primary=primary):
+                driver = _GeminiDriver(primary=primary, secondary="")
+                hydrogen = _Element(
+                    "Code & analysis",
+                    {"data-mode-id": "hydrogen", "role": "menuitemradio"},
+                    children={".sublabel": "4 Hydrogen"},
+                )
+                driver.models.append(hydrogen)
+                self.assertTrue(select_thinking_model(driver, preferred="hydrogen"))
+                self.assertEqual([driver.button, hydrogen], driver.clicked)
+
+    def test_4_hydrogen_falls_back_to_4_argon_when_absent(self):
+        driver = _GeminiDriver(primary="Argon", secondary="Trung bình")
+        self.assertTrue(select_thinking_model(driver, preferred="hydrogen"))
+        self.assertEqual([driver.button, driver.models[3]], driver.clicked)
+
 
 if __name__ == "__main__":
     unittest.main()

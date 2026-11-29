@@ -1,7 +1,7 @@
 const $=selector=>document.querySelector(selector);
 const $$=selector=>[...document.querySelectorAll(selector)];
 
-export function createAppShellFeature({api,escapeHtml,navigationCounts,openAiLog,refreshEditors,showView,toast}) {
+export function createAppShellFeature({api,escapeHtml,navigationCounts,onSakugaVfxChange,openAiLog,refreshEditors,showView,toast}) {
   let pinnedFeatures=[];
   let editorSaveTimer=null;
   let editorPreferences={font:'system',size:17,line_height:1.75};
@@ -35,6 +35,7 @@ export function createAppShellFeature({api,escapeHtml,navigationCounts,openAiLog
     {id:'astral-express',name:'Astral Express',description:'Star Rail đêm ánh kim',color:'#111320'},
     {id:'elven-grimoire',name:'Elven Grimoire',description:'Frieren giấy cổ lục bảo',color:'#f6f1e7'},
     {id:'mikan-breeze',name:'Mikan Breeze',description:'Cam quýt tươi sáng',color:'#f6f7f9'},
+    {id:'sakuga-paper',name:'Sakuga Paper',description:'Giấy vẽ anime nét mực đậm',color:'#fbfaff'},
   ];
   const views = { workspace: ['BÀN DỊCH','Không gian dịch'], chapters: ['THƯ VIỆN','Kho chương'], sharing: ['R2 PRIVATE','Chia sẻ & đọc truyện'], hakoEdit: ['XUẤT BẢN','Edit chương Hako'], pipeline: ['TỰ ĐỘNG HÓA','Quy trình AI'], terminology: ['BỘ NHỚ','Thuật ngữ'], characters: ['BỘ NHỚ','Hồ sơ nhân vật'], pronouns: ['BỘ NHỚ','Xưng hô'], r19: ['BỘ LỌC TOÀN CỤC','Quản lý Dịch R19'], help: ['TRỢ GIÚP','Hướng dẫn sử dụng'], settings: ['HỆ THỐNG','Cài đặt'] };
   const featureDefinitions=[
@@ -97,6 +98,7 @@ export function createAppShellFeature({api,escapeHtml,navigationCounts,openAiLog
     if(!$('#animeIllustrationSetting'))themeSetting?.insertAdjacentHTML('afterend','<section class="anime-illustration-setting" id="animeIllustrationSetting"><span><strong>Minh họa Aiko</strong><small>Bật mascot, icon và mũi tên anime. Khi tắt, giao diện dùng biểu tượng mặc định.</small></span><label class="switch"><input id="animeIllustrations" type="checkbox"><i></i></label></section>');
     if(!$('#animeUiStyleSetting'))$('#animeIllustrationSetting')?.insertAdjacentHTML('afterend','<section class="anime-illustration-setting" id="animeUiStyleSetting"><span><strong>Nút bấm &amp; khung Pastel dễ thương</strong><small>Bo tròn mềm mại kiểu kẹo bông, nút bấm phân tầng dịu nhẹ và bóng đổ màu pastel.</small></span><label class="switch"><input id="animeUiStyle" type="checkbox"><i></i></label></section>');
     if(!$('#brushCursorSetting'))($('#animeUiStyleSetting')||$('#animeIllustrationSetting'))?.insertAdjacentHTML('afterend','<section class="anime-illustration-setting" id="brushCursorSetting"><span><strong>Con trỏ bút lông</strong><small>Đổi con trỏ chuột trên vùng soạn thảo; caret và thao tác bôi đen vẫn giữ nguyên.</small></span><label class="switch"><input id="brushCursor" type="checkbox"><i></i></label></section>');
+    if(!$('#sakugaVfxSetting'))($('#brushCursorSetting')||$('#animeUiStyleSetting')||$('#animeIllustrationSetting'))?.insertAdjacentHTML('afterend','<section class="anime-illustration-setting" id="sakugaVfxSetting"><span><strong>Hiệu ứng Sakuga VFX</strong><small>Viền nét bóng cứng kiểu anime cel-shading kết hợp nhún lò xo, tia sáng, sao vàng và lông vũ Aiko. Khung dịch truyện luôn giữ tĩnh.</small></span><label class="switch"><input id="sakugaVfx" type="checkbox"><i></i></label></section>');
   }
 
   function applyAnimeIllustrationPreference(){
@@ -112,9 +114,17 @@ export function createAppShellFeature({api,escapeHtml,navigationCounts,openAiLog
   }
 
   function applyBrushCursorPreference(){
-    const enabled=localStorage.getItem('novel-brush-cursor')!=='off';
+    const enabled=localStorage.getItem('novel-brush-cursor')==='on';
     document.documentElement.dataset.brushCursor=enabled?'on':'off';
     if($('#brushCursor'))$('#brushCursor').checked=enabled;
+  }
+
+  function applySakugaVfxPreference(){
+    const enabled=localStorage.getItem('novel-sakuga-vfx')!=='off';
+    document.documentElement.dataset.sakugaVfx=enabled?'on':'off';
+    if($('#sakugaVfx'))$('#sakugaVfx').checked=enabled;
+    onSakugaVfxChange?.(enabled);
+    window.SakugaFX?.syncState?.();
   }
 
   function applyEditorPreferences(){
@@ -188,6 +198,12 @@ export function createAppShellFeature({api,escapeHtml,navigationCounts,openAiLog
       localStorage.setItem('novel-anime-illustrations','on');
       applyAnimeIllustrationPreference();
     }
+    if(theme.id==='sakuga-paper'){
+      localStorage.setItem('novel-sakuga-vfx','on');
+      applySakugaVfxPreference();
+    } else {
+      window.SakugaFX?.syncState?.();
+    }
     $('#themeColor').setAttribute('content',theme.color);
     renderThemeOptions();
     requestAnimationFrame(()=>refreshEditors());
@@ -201,10 +217,12 @@ export function createAppShellFeature({api,escapeHtml,navigationCounts,openAiLog
     applyAnimeIllustrationPreference();
     applyAnimeUiPreference();
     applyBrushCursorPreference();
+    applySakugaVfxPreference();
     ensureEditorAppearanceControls();
     $('#animeIllustrations').onchange=event=>{const enabled=event.target.checked;localStorage.setItem('novel-anime-illustrations',enabled?'on':'off');applyAnimeIllustrationPreference();};
     $('#animeUiStyle').onchange=event=>{const enabled=event.target.checked;localStorage.setItem('novel-anime-ui',enabled?'on':'off');applyAnimeUiPreference();};
     $('#brushCursor').onchange=event=>{const enabled=event.target.checked;localStorage.setItem('novel-brush-cursor',enabled?'on':'off');applyBrushCursorPreference();};
+    $('#sakugaVfx').onchange=event=>{const enabled=event.target.checked;localStorage.setItem('novel-sakuga-vfx',enabled?'on':'off');applySakugaVfxPreference();};
     $('#editorFont').onchange=changeEditorAppearance;
     $('#editorFontSize').oninput=changeEditorAppearance;
     $('#editorLineHeight').oninput=changeEditorAppearance;

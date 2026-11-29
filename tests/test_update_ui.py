@@ -1,3 +1,4 @@
+import json
 import re
 import unittest
 from pathlib import Path
@@ -20,6 +21,13 @@ class UpdateUiTests(unittest.TestCase):
         self.assertIn("updateVersion", selectors)
         self.assertNotIn("updateCurrentVersion", script)
         self.assertNotIn("updateLatestVersion", script)
+
+    def test_current_version_has_release_notes_entry(self):
+        version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+        notes = json.loads((ROOT / "web" / "release-notes.json").read_text(encoding="utf-8"))
+        latest = notes["versions"][0]
+        self.assertEqual(version, latest["version"])
+        self.assertTrue(latest["highlights"])
 
 
 if __name__ == "__main__":

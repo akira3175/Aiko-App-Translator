@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 import unittest
 from pathlib import Path
@@ -150,6 +151,54 @@ class FrontendRuntimeTests(unittest.TestCase):
         self.assertIn("if(reviewsChanged)await loadReviews", script)
         self.assertIn("if(aiLogsChanged&&$('#aiLogDrawer').classList.contains('open'))", script)
         self.assertIn("{aiLogFeature,api,editorRuntime", app)
+
+    def test_sakuga_vfx_interactions_and_editor_isolation(self):
+        root = Path(__file__).resolve().parents[1]
+        result = subprocess.run(
+            ["node", "tests/sakuga_vfx_check.mjs"],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("sakuga-vfx-check-ok", result.stdout)
+
+    def test_library_defaults_to_visible_with_hidden_escape_hatch(self):
+        root = Path(__file__).resolve().parents[1]
+        html = (root / "web" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('<select id="libraryFilter"><option value="visible" selected>Đang hiện</option>', html)
+        result = subprocess.run(
+            ["node", "tests/library_check.mjs"],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("library-check-ok", result.stdout)
+
+    def test_help_topics_and_page_help_cover_all_views(self):
+        root = Path(__file__).resolve().parents[1]
+        html = (root / "web" / "index.html").read_text(encoding="utf-8")
+        page_help_js = (root / "web" / "features" / "page-help.js").read_text(encoding="utf-8")
+        app_js = (root / "web" / "app.js").read_text(encoding="utf-8")
+
+        topic_buttons = set(re.findall(r'data-help-topic-button="([^"]+)"', html))
+        topic_articles = set(re.findall(r'<article[^>]*id="help-([^"]+)"[^>]*data-help-topic', html))
+        self.assertEqual(topic_buttons, topic_articles)
+        self.assertGreaterEqual(len(topic_buttons), 10)
+
+        html_views = set(re.findall(r'<section class="view[^"]*" id="([A-Za-z0-9]+)View"', html))
+        page_help_keys = set(re.findall(r'^\s{2}([A-Za-z0-9]+):\s*\[', page_help_js, flags=re.MULTILINE))
+        self.assertTrue(html_views <= page_help_keys, html_views - page_help_keys)
+
+        help_views = set(re.findall(r'data-help-view="([^"]+)"', html))
+        self.assertTrue(help_views <= html_views, help_views - html_views)
+
+        help_actions = set(re.findall(r'data-help-action="([^"]+)"', html))
+        for action in help_actions:
+            self.assertIn(f"'{action}'", app_js)
 
 
 if __name__ == "__main__":

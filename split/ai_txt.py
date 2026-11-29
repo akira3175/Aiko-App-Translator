@@ -99,7 +99,7 @@ def split_txt_with_ai(file_path, vol_num, base_dir, project_dir=None,
     close = None
     try:
         task_config.cache_clear()
-        provider = option('pipeline_import_provider', 'gemini-api')
+        provider = option('pipeline_import_provider', 'gemini-web')
         setup, close = browser_lifecycle(provider)
         if setup:
             if provider in {'gemini-web', 'chatgpt-web'}:

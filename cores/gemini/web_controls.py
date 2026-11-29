@@ -54,6 +54,7 @@ SPARK_TASK_KEYWORDS = ("nhiệm vụ", "tác vụ", "task", "tasks", "spark")
 SPARK_CHAT_KEYWORDS = ("cuộc trò chuyện", "trò chuyện", "chat")
 
 THINKING_KEYWORDS = (
+    "hydrogen",
     "argon",
     "thinking",
     "tư duy",
@@ -428,12 +429,30 @@ def _is_thinking(current):
     return any(word in current for word in THINKING_KEYWORDS)
 
 
-def select_thinking_model(driver, max_wait=10):
+def select_thinking_model(driver, max_wait=10, preferred=None):
     del max_wait
+    preferred_norm = str(preferred or "").strip().lower()
+    is_current = (
+        (lambda current: preferred_norm in current)
+        if preferred_norm
+        else _is_thinking
+    )
+    label = (
+        "4 Hydrogen"
+        if preferred_norm == "hydrogen"
+        else "Thinking/Hydrogen/Argon"
+    )
+    mode_ids = (
+        ("hydrogen", *KNOWN_MODE_IDS["thinking"])
+        if preferred_norm == "hydrogen"
+        else KNOWN_MODE_IDS["thinking"]
+    )
     return _select_model(
         driver,
-        _is_thinking,
+        is_current,
         [
+            "4 Hydrogen",
+            "Hydrogen",
             "4 Argon",
             "Argon",
             "Thinking",
@@ -442,8 +461,8 @@ def select_thinking_model(driver, max_wait=10):
             "Lập trình và phân tích",
             "Reasoning",
         ],
-        "Thinking/Argon",
-        mode_ids=KNOWN_MODE_IDS["thinking"],
+        label,
+        mode_ids=mode_ids,
     )
 
 
@@ -628,7 +647,7 @@ def _select_legacy_level(driver, target, level_label):
     return True
 
 
-def select_thinking_level(driver, level="extended", max_wait=10):
+def select_thinking_level(driver, level="medium", max_wait=10):
     """Chọn cấp độ tư duy (Thấp / Trung bình / Cao).
 
     Chấp nhận cả giá trị cũ: standard/tiêu chuẩn -> Trung bình,

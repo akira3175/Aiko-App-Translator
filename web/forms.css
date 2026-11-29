@@ -50,11 +50,31 @@
 
 .settings-layout { max-width: 1040px; }
 .settings-intro { margin-bottom: 24px; }
-.settings-tabs { display: flex; gap: 4px; overflow-x: auto; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); scrollbar-width: thin; }
-.settings-tabs button { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; border: 0; border-radius: 8px; padding: 9px 12px; background: transparent; color: var(--muted); cursor: pointer; font-weight: 650; }
-.settings-tabs button:hover { background: var(--bg); color: var(--ink); }
-.settings-tabs button.active { background: var(--soft); color: var(--accent); }
-.settings-tabs button span { min-width: 20px; padding: 2px 6px; border-radius: 7px; background: rgba(105,115,111,.11); font-size: 10px; }
+.settings-tabs { display: grid; gap: 3px; padding: 8px; border: 1px solid color-mix(in srgb, var(--line) 78%, transparent); border-radius: 14px; background: color-mix(in srgb, var(--surface) 76%, var(--bg)); }
+.settings-accordion-group { display: grid; gap: 2px; }
+.settings-tabs button { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; border: 0; border-radius: 9px; padding: 9px 12px; background: transparent; color: color-mix(in srgb, var(--ink) 86%, var(--muted)); cursor: pointer; font-weight: 600; font-size: 13.5px; text-align: left; box-shadow: none; transition: background .14s ease, color .14s ease; }
+.settings-tabs button b { font-weight: inherit; }
+.settings-tabs button:hover { background: color-mix(in srgb, var(--soft) 45%, transparent); color: var(--ink); }
+.settings-tabs button.expanded { color: var(--ink); font-weight: 650; }
+.settings-tabs button.active { background: var(--soft); color: var(--accent); font-weight: 650; box-shadow: none; }
+.settings-tabs button.settings-root-item.active::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 99px; background: var(--accent); }
+.settings-tabs .settings-chevron { width: 15px; height: 15px; color: var(--muted); opacity: .72; transform: rotate(-90deg); transition: transform .16s ease, color .16s ease, opacity .16s ease; }
+.settings-tabs button.expanded .settings-chevron { transform: rotate(0deg); color: var(--ink); opacity: .95; }
+.settings-tabs button:is(:hover,.active) .settings-chevron { color: currentColor; opacity: 1; }
+.settings-subitems { position: relative; display: grid; gap: 2px; margin: 2px 0 6px 16px; padding-left: 10px; border-left: 1px solid color-mix(in srgb, var(--line) 85%, transparent); }
+.settings-tabs button.settings-subitem { min-height: 34px; padding: 7px 10px; border-radius: 7px; color: var(--muted); font-size: 13px; font-weight: 500; }
+.settings-tabs button.settings-subitem:hover { background: color-mix(in srgb, var(--soft) 38%, transparent); color: var(--ink); }
+.settings-tabs button.settings-subitem.active { background: color-mix(in srgb, var(--soft) 78%, transparent); color: var(--accent); font-weight: 650; }
+.settings-tabs button.settings-subitem.active::before { content: ""; position: absolute; left: -11px; top: 6px; bottom: 6px; width: 2px; border-radius: 99px; background: var(--accent); }
+.settings-tabs .in-use-dot { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.settings-engine-usage { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0 0 16px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 11px; background: color-mix(in srgb, var(--soft) 38%, var(--surface)); color: var(--muted); font-size: 12.5px; }
+.settings-engine-usage[hidden] { display: none; }
+.settings-engine-usage strong { color: var(--ink); }
+.settings-engine-usage .engine-usage-dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: var(--line); }
+.settings-engine-usage .engine-usage-dot.active { background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.settings-engine-usage button { margin-left: auto; min-height: 32px; padding: 5px 11px; font-size: 12px; }
+.stage-engine-jump { border: 0; background: transparent; padding: 0; color: var(--accent); font: 650 11px/1 inherit; cursor: pointer; }
+.stage-engine-jump:hover { text-decoration: underline; }
 .python-settings { margin-top: 18px; }
 .python-settings-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 18px; }
 .python-settings-head strong,
@@ -271,30 +291,25 @@
 @media (min-width: 901px) {
   .settings-layout {
     display: grid;
-    grid-template-columns: 208px minmax(0,1fr);
+    grid-template-columns: 240px minmax(0,1fr);
     grid-template-areas: "intro intro" "tabs content";
-    column-gap: 32px;
-    max-width: 1180px;
+    column-gap: 30px;
+    max-width: 1196px;
   }
   .settings-intro { grid-area: intro; margin-bottom: 28px; }
   .settings-tabs {
     grid-area: tabs;
     position: sticky;
-    top: 112px;
+    top: 96px;
     align-self: start;
     display: grid;
-    gap: 2px;
+    gap: 3px;
     overflow: visible;
-    padding: 6px;
+    padding: 8px;
   }
-  .settings-tabs button {
-    width: 100%;
-    min-height: 42px;
-    justify-content: space-between;
-    padding: 9px 10px 9px 12px;
-    text-align: left;
+  .settings-tabs button.settings-root-item {
+    min-height: 40px;
   }
-  .settings-tabs button.active { box-shadow: inset 3px 0 0 var(--accent); }
   .python-settings { grid-area: content; min-width: 0; margin-top: 0; }
   .python-settings-head {
     position: sticky;
@@ -411,6 +426,9 @@
 @media (max-width: 900px) {
   .settings-layout { max-width: 100%; }
   .settings-tabs { margin-right: 0; max-width: 100%; border-radius: 12px; }
+  .settings-subitems { display: flex; flex-wrap: wrap; gap: 4px; }
+  .settings-tabs button.settings-subitem { width: auto; }
+  .settings-tabs button.settings-subitem.active::before { display: none; }
   .python-settings-head { margin-top: 20px; }
 }
 @media (max-width: 700px) {

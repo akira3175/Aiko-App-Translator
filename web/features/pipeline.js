@@ -272,7 +272,7 @@ export function createPipelineFeature({aiLogFeature,api,editorRuntime,editorView
       }
       return;
     }
-    const reviewProvider=kind==='review'?(settingsFeature.getValue('pipeline_review_provider')||'gemini-api'):'';
+    const reviewProvider=kind==='review'?(settingsFeature.getValue('pipeline_review_provider')||'gemini-web'):'';
     const webReview=['gemini-web','chatgpt-web','google-ai-studio-web'].includes(reviewProvider);
     const taskFields=webReview?(schema.fields||[]).filter(([id])=>id!=='workers'):(schema.fields||[]);
     let fields=taskFields.map(([id,label,type,value,options])=>type==='checkbox'
@@ -321,11 +321,11 @@ export function createPipelineFeature({aiLogFeature,api,editorRuntime,editorView
       if(!$('#chooseTranslationStart').checked)delete config.start_chapter;
       else if(!config.start_chapter)return toast('Hãy chọn vị trí bắt đầu dịch');
       const saved=settingsFeature.getValue;
-      config.translate_provider=saved('pipeline_translate_provider')||'gemini-api';
+      config.translate_provider=saved('pipeline_translate_provider')||'gemini-web';
       config.gemini_api_streaming=saved('gemini_api_streaming')||'off';
-      config.polish_provider=saved('pipeline_polish_provider')||'gemini-api';
-      config.pronouns_provider=saved('pipeline_pronouns_provider')||'gemini-api';
-      config.review_provider=saved('pipeline_review_provider')||'gemini-api';
+      config.polish_provider=saved('pipeline_polish_provider')||'gemini-web';
+      config.pronouns_provider=saved('pipeline_pronouns_provider')||'gemini-web';
+      config.review_provider=saved('pipeline_review_provider')||'gemini-web';
       ['translate','polish','pronouns','review'].forEach(stage=>{
         config[`${stage}_stage_model`]=saved(`pipeline_${stage}_model`);
         config[`${stage}_stage_thinking`]=saved(`pipeline_${stage}_thinking`);
@@ -338,19 +338,19 @@ export function createPipelineFeature({aiLogFeature,api,editorRuntime,editorView
     }
     if(pendingTask==='context'){
       const saved=settingsFeature.getValue;
-      config.context_provider=saved('pipeline_context_provider')||'gemini-api';
+      config.context_provider=saved('pipeline_context_provider')||'gemini-web';
       config.context_stage_model=saved('pipeline_context_model');
       config.context_stage_thinking=saved('pipeline_context_thinking');
     }
     if(pendingTask==='characters'){
       const saved=settingsFeature.getValue;
-      config.characters_provider=saved('pipeline_characters_provider')||'gemini-api';
+      config.characters_provider=saved('pipeline_characters_provider')||'gemini-web';
       config.characters_stage_model=saved('pipeline_characters_model');
       config.characters_stage_thinking=saved('pipeline_characters_thinking');
     }
     if(pendingTask==='review'){
       const saved=settingsFeature.getValue;
-      config.review_provider=saved('pipeline_review_provider')||'gemini-api';
+      config.review_provider=saved('pipeline_review_provider')||'gemini-web';
       if(['gemini-web','chatgpt-web','google-ai-studio-web'].includes(config.review_provider))config.workers=1;
       config.review_stage_model=saved('pipeline_review_model');
       config.review_stage_thinking=saved('pipeline_review_thinking');

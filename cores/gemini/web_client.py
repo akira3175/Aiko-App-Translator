@@ -205,6 +205,10 @@ def normalize_web_model(value):
         "quick answers": "flash-lite",
         "3.1 pro": "pro",
         "detailed research": "pro",
+        "hydrogen": "hydrogen",
+        "4 hydrogen": "hydrogen",
+        "gemini hydrogen": "hydrogen",
+        "gemini 4 hydrogen": "hydrogen",
         "argon": "thinking",
         "4 argon": "thinking",
         "gemini argon": "thinking",
@@ -220,7 +224,7 @@ def generate_content(
     link,
     default_thinking,
     max_retries=3,
-    web_model="pro",
+    web_model="4 Hydrogen",
     thinking_level=None,
     task_mode=None,
     force_upload=False,
@@ -283,7 +287,9 @@ def generate_content(
 
             # Bước 1: Chọn model
             selected_model = normalize_web_model(web_model)
-            if selected_model == "thinking":
+            if selected_model == "hydrogen":
+                select_thinking_model(driver, preferred="hydrogen")
+            elif selected_model == "thinking":
                 select_thinking_model(driver)
             elif selected_model == "pro":
                 select_pro_model(driver)

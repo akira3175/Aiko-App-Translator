@@ -6,13 +6,20 @@ export function createLibraryFeature({api,escapeHtml,state,renderProjectPicker,s
   const normalized=value=>value.normalize('NFC').toLocaleLowerCase('vi');
 
   function render() {
-    const query=normalized($('#librarySearch').value.trim()),filter=$('#libraryFilter').value;
+    const query=normalized($('#librarySearch').value.trim()),filter=$('#libraryFilter').value||'visible';
+    const hiddenCount=items.filter(item=>item.hidden).length;
     const visible=items.filter(item=>normalized(item.name).includes(query)&&(filter==='all'||item.hidden===(filter==='hidden')));
-    $('#libraryStatus').textContent=`${visible.length} / ${items.length} truyện · ${items.filter(item=>item.hidden).length} đã ẩn khỏi danh sách chọn`;
+    $('#libraryStatus').textContent=`${visible.length} / ${items.length} truyện · ${hiddenCount} đã ẩn khỏi danh sách chọn`;
+    const emptyState=()=>{
+      if(!items.length)return '<p class="library-empty">Chưa có truyện. Bấm + Thêm truyện để bắt đầu.</p>';
+      if(filter==='visible'&&!query&&hiddenCount>0)return `<div class="library-empty"><p>Không có truyện đang hiện (${hiddenCount} truyện đã ẩn).</p><button class="secondary" type="button" data-library-filter="hidden">Xem truyện đã ẩn</button></div>`;
+      if(filter==='visible'&&query&&items.some(item=>item.hidden&&normalized(item.name).includes(query)))return '<div class="library-empty"><p>Không có truyện đang hiện khớp tìm kiếm (có truyện khớp trong mục Đã ẩn).</p><button class="secondary" type="button" data-library-filter="all">Xem tất cả kết quả</button></div>';
+      return '<p class="library-empty">Không có truyện khớp bộ lọc.</p>';
+    };
     $('#libraryItems').innerHTML=visible.length?visible.map(item=>{
       const index=items.indexOf(item),disabled=busy.has(item.name)?'disabled':'';
       return `<article class="library-row"><div class="library-details"><h2>${escapeHtml(item.name)}</h2><p>${item.translated} / ${item.total} chương đã dịch · ${item.hidden?'Đã ẩn':'Đang hiện'}${state.project===item.name?' · Đang mở':''}</p></div><div class="library-actions"><button class="primary" type="button" data-library-action="open" data-index="${index}" ${disabled}>Mở truyện</button><button class="secondary" type="button" data-library-action="visibility" data-index="${index}" aria-label="${item.hidden?'Hiện lại':'Ẩn khỏi danh sách chọn'}: ${escapeHtml(item.name)}" ${disabled}>${item.hidden?'Hiện lại':'Ẩn khỏi danh sách'}</button><button class="secondary" type="button" data-library-action="folder" data-index="${index}" ${disabled} ${canOpenFolder?'':'disabled title="Mở thư mục cần dùng app trên máy tính đang lưu truyện"'}>Mở thư mục</button></div></article>`;
-    }).join(''):`<p class="library-empty">${items.length?'Không có truyện khớp bộ lọc.':'Chưa có truyện. Bấm + Thêm truyện để bắt đầu.'}</p>`;
+    }).join(''):emptyState();
   }
 
   async function load() {
@@ -41,6 +48,14 @@ export function createLibraryFeature({api,escapeHtml,state,renderProjectPicker,s
     $('#libraryFilter').onchange=()=>{if(!loading)render();};
     $('#libraryRefresh').onclick=load;
     $('#libraryItems').onclick=async event=>{
+      const filterTarget=event.target.closest('[data-library-filter]');
+      if(filterTarget?.dataset?.libraryFilter){
+        if(loading)return;
+        $('#libraryFilter').value=filterTarget.dataset.libraryFilter;
+        render();
+        $('#libraryFilter').focus();
+        return;
+      }
       const button=event.target.closest('[data-library-action]');
       if(!button||button.disabled||loading)return;
       const item=items[Number(button.dataset.index)],action=button.dataset.libraryAction;

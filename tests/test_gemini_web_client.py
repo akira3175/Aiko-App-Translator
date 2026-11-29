@@ -179,6 +179,30 @@ class GeminiWebClientTests(unittest.TestCase):
         self.assertEqual(normalize_web_model("4 Argon"), "thinking")
         self.assertEqual(normalize_web_model("Gemini Argon"), "thinking")
 
+    def test_hydrogen_names_use_hydrogen_mode(self):
+        self.assertEqual(normalize_web_model("hydrogen"), "hydrogen")
+        self.assertEqual(normalize_web_model("4 Hydrogen"), "hydrogen")
+        self.assertEqual(normalize_web_model("Gemini Hydrogen"), "hydrogen")
+        self.assertEqual(normalize_web_model("Gemini 4 Hydrogen"), "hydrogen")
+
+    def test_generate_content_defaults_to_4_hydrogen_and_medium_thinking(self):
+        complete = 'complete ###END###'
+        driver, _copy = self.response_fixture([complete, complete], [0, 1], complete)
+        with patch.object(client, "select_thinking_model") as select_model, patch.object(
+            client, "select_thinking_level"
+        ) as select_level:
+            result = client.generate_content(
+                "translate ###END###",
+                get_driver=lambda: driver,
+                link="https://gemini.google.com/app",
+                default_thinking="medium",
+                task_mode=False,
+                max_retries=1,
+            )
+        self.assertEqual(complete, result)
+        select_model.assert_called_once_with(driver, preferred="hydrogen")
+        select_level.assert_called_once_with(driver, "medium")
+
     def test_compatibility_wrapper_forwards_runtime_configuration(self):
         with patch.object(
             content, "generate_gemini_content", return_value="result"

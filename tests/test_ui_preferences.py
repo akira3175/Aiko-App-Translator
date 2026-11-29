@@ -146,6 +146,7 @@ class UiPreferencesTests(unittest.TestCase):
             "everforest-dark-medium",
             "night-owl",
             "catppuccin-mocha",
+            "sakuga-paper",
         ):
             self.assertIn(f"'{theme_id}'", html)
             self.assertIn(f"id:'{theme_id}'", script)
@@ -203,12 +204,34 @@ class UiPreferencesTests(unittest.TestCase):
         self.assertNotIn("background-position:right -1px center", themes)
         self.assertNotIn("background-position:right -2px center", themes)
         self.assertIn("novel-brush-cursor", script)
+        self.assertIn("localStorage.getItem('novel-brush-cursor')==='on'", script)
+        self.assertIn("localStorage.getItem('novel-brush-cursor')==='on'?'on':'off'", (web / "index.html").read_text(encoding="utf-8"))
         self.assertIn('data-brush-cursor="on"', themes)
         self.assertIn("--anime-nav-icon", themes)
         self.assertIn("novel-anime-ui", script)
         self.assertIn("localStorage.getItem('novel-anime-ui')==='on'", script)
         self.assertIn("localStorage.getItem('novel-anime-ui')==='on'?'on':'off'", (web / "index.html").read_text(encoding="utf-8"))
         self.assertIn('data-anime-ui="on"', themes)
+
+
+    def test_sakuga_vfx_defaults_to_on_without_japanese_lettering(self):
+        web = Path(__file__).resolve().parents[1] / "web"
+        html = (web / "index.html").read_text(encoding="utf-8")
+        app_shell = (web / "features" / "app-shell.js").read_text(encoding="utf-8")
+        themes = (web / "themes.css").read_text(encoding="utf-8")
+        sakuga = (web / "features" / "sakuga-vfx.js").read_text(encoding="utf-8")
+        self.assertIn("localStorage.getItem('novel-sakuga-vfx')==='off'?'off':'on'", html)
+        self.assertIn("localStorage.getItem('novel-sakuga-vfx')!=='off'", app_shell)
+        self.assertIn('id="sakugaVfx"', app_shell)
+        self.assertIn('data-sakuga-vfx="on"', themes)
+        self.assertIn('data-sakuga-vfx="off"', themes)
+        self.assertIn('html[data-sakuga-vfx="on"]:not([data-anime-ui="on"])', themes)
+        self.assertIn('[data-theme="aiko-anime"]', themes)
+        self.assertIn("aikoStar", sakuga)
+        self.assertIn("aikoFeather", sakuga)
+        self.assertNotIn("aiko-wand-circle", sakuga)
+        for jp in ("ドン", "ズザッ", "カチッ", "ゴゴゴ"):
+            self.assertNotIn(jp, sakuga)
 
 
 if __name__ == "__main__":

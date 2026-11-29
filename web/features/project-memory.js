@@ -368,7 +368,7 @@ export function createProjectMemoryFeature({api,copyPlainText,escapeHtml,execute
       sleep:0,
       workspace_review:true,
       target_chapter:chapter,
-      review_provider:getSetting('pipeline_review_provider')||'gemini-api',
+      review_provider:getSetting('pipeline_review_provider')||'gemini-web',
       review_stage_model:getSetting('pipeline_review_model'),
       review_stage_thinking:getSetting('pipeline_review_thinking'),
       open_browser_setup:true,

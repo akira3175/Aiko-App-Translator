@@ -16,6 +16,7 @@ import { createPipelineFeature } from './features/pipeline.js';
 import { createPublishingBooksFeature } from './features/publishing-books.js';
 import { createProjectMemoryFeature } from './features/project-memory.js';
 import { createR19Feature } from './features/r19.js';
+import { createSakugaVfxFeature } from './features/sakuga-vfx.js';
 import { createSettingsFeature } from './features/settings.js';
 import { createSharingFeature } from './features/sharing.js';
 import { createUpdateFeature } from './features/updates.js';
@@ -133,7 +134,8 @@ const {loadCharacters,loadContext,loadPronouns,loadReviews,renderContext,renderW
 const aiLogFeature=createAiLogFeature({api,copyPlainText,escapeHtml,getProject:()=>state.project,toast});
 const apiKeyFeature=createApiKeyFeature({api,escapeHtml,toast});
 const {open:openAiLog,close:closeAiLog}=aiLogFeature;
-const appShellFeature=createAppShellFeature({api,escapeHtml,navigationCounts,openAiLog,refreshEditors:editorFeature.refreshEditors,showView,toast});
+const sakugaVfxFeature=createSakugaVfxFeature();
+const appShellFeature=createAppShellFeature({api,escapeHtml,navigationCounts,onSakugaVfxChange:()=>sakugaVfxFeature.syncState(),openAiLog,refreshEditors:editorFeature.refreshEditors,showView,toast});
 const r19Feature=createR19Feature({api,getProject:()=>state.project,getRevision:()=>state.projectRevision,showView,toast});
 const bookExportFeature=createBookExportFeature({escapeHtml,getChapters:()=>state.chapters,getProject:()=>state.project,toast});
 const chapterImportFeature=createChapterImportFeature({api,escapeHtml,getProject:()=>state.project,loadChapters,openChapter,toast});
@@ -290,8 +292,17 @@ function handleHelpAction(action) {
     requestAnimationFrame(()=>$('#newProjectName').focus());
     return;
   }
-  if(action==='gemini-settings'||action==='publishing-settings'){
-    settingsFeature.openGroup(action==='gemini-settings'?'gemini-api':'publishing');
+  const settingsMap={
+    'general-settings':'general',
+    'pipeline-settings':'pipeline',
+    'import-settings':'import',
+    'gemini-web-settings':'gemini-web',
+    'gemini-settings':'gemini-api',
+    'publishing-settings':'publishing',
+    'sharing-settings':'sharing',
+  };
+  if(settingsMap[action]){
+    settingsFeature.openGroup(settingsMap[action]);
     return;
   }
   const group={translation:'translation',manual:'translation',quality:'quality',publishing:'publishing'}[action];
@@ -303,7 +314,7 @@ function handleHelpAction(action) {
 
 function prettyName(name) { const m=name.match(/c(\d+)/i); return m ? `Chương ${Number(m[1])} · ${name}` : name; }
 function setSaveState(text) { $('#saveState span').textContent = text; }
-function toast(message) { const el=$('#toast'); el.textContent=message; el.classList.add('show'); clearTimeout(el._timer); el._timer=setTimeout(()=>el.classList.remove('show'),2400); }
+function toast(message) { const el=$('#toast'); el.textContent=message; el.classList.add('show'); sakugaVfxFeature.celebrateToast(el,message); clearTimeout(el._timer); el._timer=setTimeout(()=>el.classList.remove('show'),2400); }
 
 function positionPopover(popover, anchor) {
   if(!popover.classList.contains('open'))return;
@@ -377,6 +388,7 @@ $('#retranslateButton').onclick=()=>{if(!state.current)return toast('Hãy chọn
 $('#cancelRetranslate').onclick=()=>$('#retranslateModal').classList.remove('open');
 $('#confirmRetranslate').onclick=pipelineFeature.startRetranslate;
 appShellFeature.bind();
+sakugaVfxFeature.bind();
 aiLogFeature.bind();
 r19Feature.bind();
 pipelineFeature.bind();

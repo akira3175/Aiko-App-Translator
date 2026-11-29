@@ -9,7 +9,7 @@
 .library-details p{margin:5px 0 0;color:var(--muted);font-size:13px}
 .library-actions{display:flex;gap:8px;flex-shrink:0;flex-wrap:wrap}.library-actions button{min-height:40px}
 .library-manage{border-top:1px solid var(--line)!important;margin-top:6px}
-#projectItems{max-height:310px;overflow:auto}.library-empty{color:var(--muted);padding:28px 0}
+#projectItems{max-height:310px;overflow:auto}.library-empty{color:var(--muted);padding:28px 0}.library-empty p{margin:0 0 12px}
 #libraryView button:focus-visible,#libraryView input:focus-visible,#libraryView select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .nav-item[data-view="library"],html [data-feature-icon="library"]{--sidebar-icon:url('/assets/icons/library.svg')}
 html[data-anime-illustrations="on"] .nav-item[data-view="library"]{--anime-nav-icon:url('/assets/anime/nav-library-v1.png')}

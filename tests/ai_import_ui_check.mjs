@@ -25,10 +25,22 @@ const settings=createSettingsFeature({
   },escapeHtml,refreshUpdate:async()=>{},showView(){},toast:message=>notices.push(message),
 });
 settings.render(items);
-settings.openGroup('import');
+assert.match(element('#settingsTabs').innerHTML,/Chung/);
+assert.match(element('#settingsTabs').innerHTML,/Quy trình &amp; Nhập truyện/);
+assert.match(element('#settingsTabs').innerHTML,/Nguồn AI/);
+assert.match(element('#settingsTabs').innerHTML,/Xuất bản &amp; Chia sẻ/);
+assert.match(element('#settingsTabs').innerHTML,/Quy trình dịch/);
 assert.match(element('#settingsTabs').innerHTML,/Nhập truyện/);
+assert.match(element('#settingsTabs').innerHTML,/ui-icon-chevron/);
+assert.doesNotMatch(element('#settingsTabs').innerHTML,/Google AI Studio Web/);
+assert.match(element('#pythonSettingsFields').innerHTML,/data-open-engine-group=/);
+settings.openGroup('import');
+assert.doesNotMatch(element('#settingsTabs').innerHTML,/data-settings-back/);
+assert.match(element('#settingsTabs').innerHTML,/Nhập truyện/);
+assert.match(element('#settingsTabs').innerHTML,/Quy trình dịch/);
 assert.match(element('#pythonSettingsFields').innerHTML,/pipeline_import_model/);
 assert.match(element('#pythonSettingsFields').innerHTML,/data-pipeline-stage="import" open/);
+assert.match(element('#pythonSettingsFields').innerHTML,/data-open-engine-group=/);
 assert.doesNotMatch(element('#pythonSettingsFields').innerHTML,/data-pipeline-stage="translate"/);
 controls=[{dataset:{pythonSetting:'pipeline_import_provider'},value:'openai-api'},
   {dataset:{pythonSetting:'pipeline_import_model'},value:'chosen-model'},
@@ -37,6 +49,21 @@ settings.bind();
 await element('#savePythonSettings').onclick();
 assert.equal(saved.pipeline_import_model,'chosen-model');
 assert.equal(saved.pipeline_import_provider,'openai-api');
+items.find(item=>item.key==='pipeline_import_provider').value='openai-api';
+settings.openGroup('gpt-api');
+assert.match(element('#settingsTabs').innerHTML,/OpenAI API/);
+assert.match(element('#settingsTabs').innerHTML,/in-use-dot/);
+assert.doesNotMatch(element('#settingsTabs').innerHTML,/data-settings-tab="import"/);
+assert.doesNotMatch(element('#settingsTabs').innerHTML,/Quy trình dịch/);
+assert.match(element('#settingsTabs').innerHTML,/Chung/);
+assert.match(element('#settingsTabs').innerHTML,/Quy trình &amp; Nhập truyện/);
+assert.equal(element('#settingsEngineUsage').hidden,false);
+assert.match(element('#settingsEngineUsage').innerHTML,/Tách TXT/);
+settings.openGroup('general');
+assert.doesNotMatch(element('#settingsTabs').innerHTML,/OpenAI API/);
+assert.doesNotMatch(element('#settingsTabs').innerHTML,/data-settings-tab="import"/);
+assert.match(element('#settingsTabs').innerHTML,/data-settings-section="engines"/);
+assert.equal(element('#settingsEngineUsage').hidden,true);
 controls=[];
 
 let request,fail=false;

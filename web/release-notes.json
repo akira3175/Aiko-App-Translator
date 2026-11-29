@@ -1,6 +1,17 @@
 {
     "versions": [
         {
+            "version": "1.4.20",
+            "date": "2026-11-29",
+            "title": "Có gì mới?",
+            "summary": "",
+            "highlights": [
+                "**Hiệu ứng Sakuga VFX & chủ đề `Sakuga Paper`:** Thêm hiệu ứng tương tác phong cách anime cel-shading (viền nét bóng cứng cùng tia sáng, sao vàng và lông vũ khi bấm nút hoặc hoàn tất tác vụ; khung đọc và soạn thảo bản dịch luôn giữ tĩnh để tập trung làm việc), bổ sung bảng màu sáng **Sakuga Paper** trong *Cài đặt → Chung*, đồng thời đổi **Con trỏ bút lông** sang mặc định tắt.",
+                "**Giao diện Cài đặt gọn và dễ tìm hơn:** Sắp xếp lại thành **4 nhóm thu gọn** (*Chung*, *Quy trình & Nhập truyện*, *Nguồn AI*, *Xuất bản & Chia sẻ*), có chấm sáng báo hiệu nguồn AI đang sử dụng, dòng tóm tắt các công đoạn đang gán và nút **Cấu hình →** để mở thẳng trang thiết lập của từng engine.",
+                "**Cập nhật toàn bộ Hướng dẫn sử dụng:** Viết lại trang **Hướng dẫn**, nút trợ giúp **`?`** trên từng màn hình và tài liệu đi kèm theo đúng 7 nguồn AI cùng các tính năng mới nhất."
+            ]
+        },
+        {
             "version": "1.4.19",
             "date": "2026-11-28",
             "title": "Có gì mới?",

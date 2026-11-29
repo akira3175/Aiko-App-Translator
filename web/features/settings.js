@@ -18,6 +18,28 @@ const settingsGroups={
   general:['Chung','Hành vi chung của workspace và quy trình hậu xử lý.'],
 };
 const PROVIDER_LABELS={'gemini-api':'Gemini API','gemini-web':'Gemini Web','google-ai-studio-web':'Google AI Studio Web','openai-api':'OpenAI API','chatgpt-web':'ChatGPT Web','chatgpt-plan':'ChatGPT Plan','antigravity-cli':'Antigravity CLI'};
+const PROVIDER_TO_GROUP={'openai-api':'gpt-api'};
+const ENGINE_GROUPS=new Set(['gemini-api','antigravity-cli','chatgpt-plan','gpt-api','gemini-web','google-ai-studio-web','chatgpt-web']);
+const STAGE_LABELS=[
+  ['translate','Dịch'],
+  ['polish','Hiệu đính'],
+  ['pronouns','Xuất xưng hô'],
+  ['review','Review'],
+  ['context','Tạo Context'],
+  ['characters','Hồ sơ nhân vật'],
+  ['import','Tách TXT'],
+];
+const SETTINGS_ROOT_ITEMS=[
+  {id:'general',label:'Chung',directGroup:'general'},
+  {id:'workflow',label:'Quy trình & Nhập truyện',groups:['pipeline','import']},
+  {
+    id:'engines',
+    label:'Nguồn AI',
+    groups:['gemini-api','antigravity-cli','chatgpt-plan','gpt-api','gemini-web','google-ai-studio-web','chatgpt-web'],
+  },
+  {id:'distribution',label:'Xuất bản & Chia sẻ',groups:['publishing','sharing']},
+];
+const sectionForGroup=group=>SETTINGS_ROOT_ITEMS.find(item=>item.groups?.includes(group))?.id||null;
 const PIPELINE_OWNED_SETTING_KEYS=new Set([
   'translate_model','polish_model','pronoun_model','review_bg_model','review_model','context_model','gemini_api_thinking',
   'gemini_web_model','gemini_thinking',
@@ -32,6 +54,8 @@ const visibleSettingsForGroup=(items,group)=>items.filter(item=>
 export function createSettingsFeature({api,escapeHtml,refreshUpdate,showView,toast}) {
   let items=[];
   let activeGroup='pipeline';
+  let expandedSection='workflow';
+  const lastGroupBySection={workflow:'pipeline',engines:'',distribution:'publishing'};
   let chatgptPlanModels=null;
   let chatgptPlanModelsLoading=false;
   let antigravityCliModels=null;
@@ -114,6 +138,13 @@ export function createSettingsFeature({api,escapeHtml,refreshUpdate,showView,toa
     finally { antigravityCliModelsLoading=false; }
   }
 
+  function syncFormValuesToItems() {
+    $$('[data-python-setting]').forEach(input=>{
+      const item=items.find(entry=>entry.key===input.dataset.pythonSetting);
+      if(item)item.value=settingValue(input);
+    });
+  }
+
   function render(nextItems) {
     items=nextItems;
     if(!$('#openAppBrowser')){
@@ -131,9 +162,52 @@ export function createSettingsFeature({api,escapeHtml,refreshUpdate,showView,toa
     if(!$('#publishingR2Account').value)$('#publishingR2Account').value=items.find(item=>item.key==='r2_account_id')?.value||items.find(item=>item.key==='share_r2_account_id')?.value||'';
     if(!$('#publishingR2Bucket').value)$('#publishingR2Bucket').value=items.find(item=>item.key==='r2_bucket')?.value||'aiko-images';
     if(!$('#cloudflareDeployAccount').value)$('#cloudflareDeployAccount').value=items.find(item=>item.key==='share_r2_account_id')?.value||'';
-    $('#settingsTabs').innerHTML=Object.entries(settingsGroups).map(([key,[label]])=>`<button type="button" role="tab" data-settings-tab="${key}" aria-selected="${key===activeGroup}" class="${key===activeGroup?'active':''}">${label}<span>${visibleSettingsForGroup(items,key).length+(key==='general'||key==='publishing'?1:0)}</span></button>`).join('');
+
+    const engineStages=new Map();
+    for(const [stage,stageLabel] of STAGE_LABELS){
+      const providerVal=items.find(entry=>entry.key===`pipeline_${stage}_provider`)?.value;
+      if(!providerVal)continue;
+      const groupKey=PROVIDER_TO_GROUP[providerVal]||providerVal;
+      if(!engineStages.has(groupKey))engineStages.set(groupKey,[]);
+      engineStages.get(groupKey).push(stageLabel);
+    }
+    if(expandedSection&&sectionForGroup(activeGroup)===expandedSection){
+      lastGroupBySection[expandedSection]=activeGroup;
+    }
+    const subTabButton=key=>{
+      const [label]=settingsGroups[key];
+      const inUse=ENGINE_GROUPS.has(key)&&(engineStages.get(key)?.length||0)>0;
+      const dot=inUse?'<i class="in-use-dot" title="Đang dùng trong quy trình" aria-label="Đang dùng"></i>':'';
+      return `<button type="button" role="tab" data-settings-tab="${key}" aria-selected="${key===activeGroup}" class="settings-subitem ${key===activeGroup?'active':''}"><b>${escapeHtml(label)}</b>${dot}</button>`;
+    };
+    $('#settingsTabs').innerHTML=SETTINGS_ROOT_ITEMS.map(item=>{
+      if(item.directGroup){
+        const selected=activeGroup===item.directGroup;
+        return `<button type="button" role="tab" data-settings-tab="${item.directGroup}" aria-selected="${selected}" class="settings-root-item ${selected?'active':''}"><b>${escapeHtml(item.label)}</b></button>`;
+      }
+      const isOpen=expandedSection===item.id;
+      const isOwner=item.groups.includes(activeGroup);
+      const parentClass=isOpen?'expanded':(isOwner?'active':'');
+      const subHtml=isOpen?`<div class="settings-subitems" role="group" aria-label="${escapeHtml(item.label)}">${item.groups.map(subTabButton).join('')}</div>`:'';
+      return `<div class="settings-accordion-group"><button type="button" data-settings-section="${item.id}" aria-expanded="${isOpen}" class="settings-root-item ${parentClass}"><b>${escapeHtml(item.label)}</b><span class="ui-icon ui-icon-chevron settings-chevron" aria-hidden="true"></span></button>${subHtml}</div>`;
+    }).join('');
+
     const [title,description]=settingsGroups[activeGroup];
     $('#settingsGroupTitle').textContent=title;
+    if($('#settingsGroupDescription'))$('#settingsGroupDescription').textContent=description||'';
+    const usageBanner=$('#settingsEngineUsage');
+    if(usageBanner){
+      if(ENGINE_GROUPS.has(activeGroup)){
+        const usedBy=engineStages.get(activeGroup)||[];
+        usageBanner.hidden=false;
+        usageBanner.innerHTML=usedBy.length
+          ? `<span class="engine-usage-dot active" aria-hidden="true"></span><span>Đang dùng cho: <strong>${usedBy.map(escapeHtml).join(', ')}</strong></span><button type="button" class="secondary" data-settings-jump="pipeline">Đổi ở Quy trình dịch</button>`
+          : `<span class="engine-usage-dot" aria-hidden="true"></span><span>Engine này hiện chưa gán vào công đoạn nào.</span><button type="button" class="secondary" data-settings-jump="pipeline">Gán trong Quy trình dịch</button>`;
+      } else {
+        usageBanner.hidden=true;
+        usageBanner.innerHTML='';
+      }
+    }
     $('#workspaceSettings').classList.toggle('active',activeGroup==='general');
     $('#geminiApiKeyManager').classList.toggle('active',activeGroup==='gemini-api');
     $('#publishingManager').classList.toggle('active',activeGroup==='publishing');
@@ -213,7 +287,8 @@ export function createSettingsFeature({api,escapeHtml,refreshUpdate,showView,toa
         : provider.value==='antigravity-cli'
           ? `<label class="python-setting"><span>Model</span><select data-python-setting="${model.key}" data-agy-stage-model="${stage}">${antigravityModelOptions(model.value)}</select><small>Model của Antigravity CLI dùng riêng cho ${label.toLowerCase()}.</small></label>`
           : renderSetting(model);
-      return `<details class="pipeline-stage-setting" data-pipeline-stage="${stage}" ${stage==='translate'||stage==='import'?'open':''}><summary><strong>${label}</strong><span>${PROVIDER_LABELS[provider.value]||provider.value}</span></summary><div class="pipeline-stage-body"><label class="python-setting"><span>Engine</span><select data-python-setting="${provider.key}" data-stage-engine="${stage}">${engineOptions(stage,provider.value)}</select><small>Engine dùng riêng cho công đoạn này.</small></label>${modelField}${renderSetting(thinking)}</div></details>`;
+      const targetEngineGroup=PROVIDER_TO_GROUP[provider.value]||provider.value;
+      return `<details class="pipeline-stage-setting" data-pipeline-stage="${stage}" ${stage==='translate'||stage==='import'?'open':''}><summary><strong>${label}</strong><span>${PROVIDER_LABELS[provider.value]||provider.value}</span></summary><div class="pipeline-stage-body"><label class="python-setting"><span>Engine<button type="button" class="stage-engine-jump" data-open-engine-group="${targetEngineGroup}">Cấu hình →</button></span><select data-python-setting="${provider.key}" data-stage-engine="${stage}">${engineOptions(stage,provider.value)}</select><small>Engine dùng riêng cho công đoạn này.</small></label>${modelField}${renderSetting(thinking)}</div></details>`;
     };
     $('#pythonSettingsFields').innerHTML=activeGroup==='pipeline'
       ? `<div class="pipeline-stage-list">${pipelineStage('Dịch','translate')}${pipelineStage('Hiệu đính','polish')}${pipelineStage('Xuất xưng hô','pronouns')}${pipelineStage('Review','review')}${pipelineStage('Tạo Context','context')}${pipelineStage('Hồ sơ nhân vật','characters')}</div>`
@@ -240,14 +315,42 @@ export function createSettingsFeature({api,escapeHtml,refreshUpdate,showView,toa
     }
     if(['pipeline','import'].includes(activeGroup)&&$$('[data-plan-stage-model]').length)ensurePlanModels();
     if(['pipeline','import'].includes(activeGroup)&&$$('[data-agy-stage-model]').length)ensureAntigravityModels();
+    $$('[data-settings-section]').forEach(button=>button.onclick=()=>{
+      syncFormValuesToItems();
+      const section=SETTINGS_ROOT_ITEMS.find(item=>item.id===button.dataset.settingsSection);
+      if(!section)return;
+      if(expandedSection===section.id){
+        expandedSection=null;
+        render(items);
+        return;
+      }
+      expandedSection=section.id;
+      if(!section.groups.includes(activeGroup)){
+        if(section.id==='engines'){
+          activeGroup=lastGroupBySection.engines||section.groups.find(k=>(engineStages.get(k)?.length||0)>0)||section.groups[0];
+        } else {
+          activeGroup=lastGroupBySection[section.id]||section.groups[0];
+        }
+      }
+      render(items);
+    });
     $$('[data-settings-tab]').forEach(button=>button.onclick=()=>{
-      $$('[data-python-setting]').forEach(input=>{ const item=items.find(entry=>entry.key===input.dataset.pythonSetting); if(item)item.value=settingValue(input); });
+      syncFormValuesToItems();
       activeGroup=button.dataset.settingsTab;
+      expandedSection=sectionForGroup(activeGroup);
+      render(items);
+    });
+    $$('[data-open-engine-group], [data-settings-jump]').forEach(button=>button.onclick=event=>{
+      event.preventDefault();
+      event.stopPropagation();
+      syncFormValuesToItems();
+      activeGroup=button.dataset.openEngineGroup||button.dataset.settingsJump;
+      expandedSection=sectionForGroup(activeGroup);
       render(items);
     });
     updateLinkFields();
     $$('[data-stage-engine]').forEach(select=>select.onchange=()=>{
-      $$('[data-python-setting]').forEach(input=>{ const item=items.find(entry=>entry.key===input.dataset.pythonSetting); if(item)item.value=settingValue(input); });
+      syncFormValuesToItems();
       const stage=select.dataset.stageEngine;
       const sourceKeys=providerDefaults[select.value][stage];
       const model=items.find(item=>item.key===`pipeline_${stage}_model`);
@@ -400,6 +503,7 @@ export function createSettingsFeature({api,escapeHtml,refreshUpdate,showView,toa
 
   function openGroup(group) {
     activeGroup=group;
+    expandedSection=sectionForGroup(group);
     render(items);
     showView('settings');
   }

@@ -70,7 +70,7 @@ PROVIDER_LABELS = {
 }
 
 
-def stage_provider(stage, *, get_option=option, default="gemini-api"):
+def stage_provider(stage, *, get_option=option, default="gemini-web"):
     return str(get_option(f"{stage}_provider", default)).strip().lower()
 
 
@@ -85,8 +85,8 @@ def stage_model_and_thinking(stage, provider, *, get_option=option):
         )
     if provider == "gemini-web":
         return (
-            model or str(get_option("gemini_web_model", "pro")),
-            thinking or str(get_option("gemini_thinking", "extended")),
+            model or str(get_option("gemini_web_model", "4 Hydrogen")),
+            thinking or str(get_option("gemini_thinking", "medium")),
         )
     if provider == "google-ai-studio-web":
         model_key, model_default = {
