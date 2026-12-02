@@ -23,7 +23,7 @@ import { createUpdateFeature } from './features/updates.js';
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
-const state = { projects: [], project: null, projectRevision: 0, chapters: [], reviews: [], context: {index:0,glossary:[],style_notes:'',prompt_preset:'default',prompt_role:'',prompt_task:'',prompt_presets:[],polish_prompt_preset:'default',polish_prompt_role:'',polish_prompt_task:'',polish_prompt_presets:[],raw_json:''}, characters: {content:'',count:0,exists:false,backup:false}, pronouns: {pairs:[],count:0,locked_count:0,raw_json:''}, pronounCurrent: null, characterDirty: false, glossaryDirty: false, reviewCurrent: null, currentImages: [], current: null, dirty: false, timer: null };
+const state = { projects: [], project: null, projectRevision: 0, chapters: [], reviews: [], context: {index:0,glossary:[],style_notes:'',prompt_preset:'default',prompt_role:'',prompt_task:'',prompt_presets:[],polish_prompt_preset:'default',polish_prompt_role:'',polish_prompt_task:'',polish_prompt_presets:[],raw_json:''}, characters: {content:'',count:0,exists:false,backup:false}, pronouns: {pairs:[],count:0,locked_count:0,raw_json:''}, pronounCurrent: null, characterDirty: false, glossaryDirty: false, reviewCurrent: null, currentImages: [], imageUrls: {}, current: null, dirty: false, timer: null };
 const navigationCounts={chapters:0,characters:0,pronouns:0};
 async function loadChapters({strict=false}={}) {
   if (!state.project) return;
@@ -95,7 +95,7 @@ async function selectProject(name) {
   state.reviews=[]; state.context={index:0,glossary:[],style_notes:'',prompt_preset:'default',prompt_role:'',prompt_task:'',prompt_presets:[],polish_prompt_preset:'default',polish_prompt_role:'',polish_prompt_task:'',polish_prompt_presets:[],raw_json:''};
   sharingFeature.render();
   renderContext();
-  state.currentImages=[]; renderMarkdownEditors();
+  state.currentImages=[]; state.imageUrls={}; renderMarkdownEditors();
   $('#projectPopover').classList.remove('open');
   $('#chapterPopover').classList.remove('open');
   $('#hakoPublicUrl').value=localStorage.getItem(`hako-public-url:${name}`)||'';
@@ -197,7 +197,7 @@ async function openChapter(name,project=state.project,revision=state.projectRevi
     renderPopover(); updateChapterNavigation();
     setEditorValue('source',chapter.raw);
     setEditorValue('target',chapter.translated);
-    state.currentImages=chapter.images||[]; renderMarkdownEditors();
+    state.currentImages=chapter.images||[]; state.imageUrls={...(state.imageUrls||{}),...(chapter.image_urls||{})}; renderMarkdownEditors();
     updateCounts(); updateLineNumbers('source'); updateLineNumbers('target'); refreshFind('source'); refreshFind('target'); setSaveState('Đã đồng bộ'); renderWorkspaceReview();
     $('#chapterPopover').classList.remove('open'); showView('workspace');
     polishReviewFeature.open(chapter.polish_review||null);

@@ -9,7 +9,7 @@ from services.importing.uploads import write_upload
 from dataclasses import dataclass
 from http import HTTPStatus
 from urllib.parse import unquote
-from services.library.image_shelf import add_image, list_images
+from services.library.image_shelf import add_image, list_images, project_r2_image_map
 from services.library.search import search_chapters
 from services.polish_review import ReviewConflict, change_review, load_review, save_translation
 
@@ -32,12 +32,23 @@ class ProjectRoutes:
     import_preview: object
     import_confirm: object
     import_cancel: object
+    upload_shelf_images: object = None
+    project_image_urls: object = None
 
     def handle_get(self, handler, path, query):
         project = query.get("project", [""])[0]
         if path == "/api/image-shelf":
             try:
-                handler.json_response({"items": list_images(self.safe_project(project))})
+                project_path = self.safe_project(project)
+                url_loader = self.project_image_urls or project_r2_image_map
+                handler.json_response(
+                    {
+                        "items": list_images(project_path),
+                        "image_urls": url_loader(project_path)
+                        if project_path.is_dir()
+                        else {},
+                    }
+                )
             except (ValueError, OSError) as exc:
                 handler.json_response({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
             return True
@@ -73,6 +84,8 @@ class ProjectRoutes:
         if path.startswith("/api/chapter/"):
             name = unquote(path.rsplit("/", 1)[-1])
             try:
+                project_path = self.safe_project(project)
+                url_loader = self.project_image_urls or project_r2_image_map
                 raw, translated = self.project_folders(project)
                 raw_path = self.safe_file(raw, name)
                 translated_path = self.safe_file(translated, name)
@@ -85,6 +98,9 @@ class ProjectRoutes:
                         if translated_path.exists()
                         else "",
                         "images": self.chapter_images(project, raw_text),
+                        "image_urls": url_loader(project_path)
+                        if project_path.is_dir()
+                        else {},
                         "polish_review": load_review(translated_path),
                     }
                 )
@@ -114,6 +130,14 @@ class ProjectRoutes:
 
     def handle_post(self, handler, path, query):
         project = query.get("project", [""])[0]
+        if path == "/api/image-shelf/upload-r2":
+            try:
+                if self.upload_shelf_images is None:
+                    raise ValueError("Chưa khởi tạo dịch vụ upload ảnh R2")
+                handler.json_response(self.upload_shelf_images(self.safe_project(project)))
+            except (ValueError, OSError) as exc:
+                handler.json_response({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+            return True
         if path == "/api/image-shelf":
             try:
                 length = int(handler.headers.get("Content-Length", 0))

@@ -69,11 +69,45 @@ export function createEditorFeature({api,escapeHtml,positionPopover,saveChapter,
   
   async function copyTargetPreview() {
     renderMarkdownEditors();
-    const preview=$('#targetPreview'), text=[...preview.children].filter(element=>!element.classList.contains('paragraph-space')).map(element=>element.innerText).join('\n').trim();
+    const preview=$('#targetPreview');
+    const text=[...preview.children]
+      .filter(element=>!element.classList.contains('paragraph-space'))
+      .map(element=>{
+        const localName=element.dataset?.localImage||'';
+        const publicUrl=element.dataset?.publicUrl||(localName?state.imageUrls?.[localName]:'')||'';
+        if(publicUrl)return `[img]${publicUrl}[/img]`;
+        if(localName)return element.dataset?.rawMarkdown||element.innerText;
+        return element.innerText;
+      })
+      .join('\n')
+      .trim();
     if(!text)return toast('Bản xem trước đang trống');
     const copy=preview.cloneNode(true);
     copy.querySelectorAll('[data-source-line]').forEach(element=>element.removeAttribute('data-source-line'));
     copy.querySelectorAll('.paragraph-space').forEach(element=>element.remove());
+    let publicImageCount=0, unuploadedCount=0;
+    copy.querySelectorAll('[data-local-image],[data-public-url]').forEach(wrapper=>{
+      const localName=wrapper.getAttribute('data-local-image')||'';
+      const publicUrl=wrapper.getAttribute('data-public-url')||(localName?state.imageUrls?.[localName]:'')||'';
+      const imgEl=wrapper.querySelector('img');
+      const altText=imgEl?.getAttribute('alt')||'image';
+      wrapper.querySelector('.image-caption')?.remove();
+      wrapper.removeAttribute('data-local-image');
+      wrapper.removeAttribute('data-public-url');
+      wrapper.removeAttribute('data-raw-markdown');
+      if(publicUrl){
+        publicImageCount++;
+        const p=document.createElement('p');
+        p.style.margin='0';
+        const img=document.createElement('img');
+        img.setAttribute('src',publicUrl);
+        img.setAttribute('alt',altText);
+        p.appendChild(img);
+        wrapper.replaceWith(p);
+      }else if(localName){
+        unuploadedCount++;
+      }
+    });
     copy.querySelectorAll('p,h1,h2,h3').forEach(element=>element.style.margin='0');
     const html=`<div>${copy.innerHTML}</div>`;
     try {
@@ -85,7 +119,9 @@ export function createEditorFeature({api,escapeHtml,positionPopover,saveChapter,
         if(!document.execCommand('copy'))throw new Error('copy failed');
         selection.removeAllRanges();temporary.remove();
       }
-      toast('Đã sao chép kèm định dạng');
+      if(unuploadedCount>0)toast(`Đã sao chép (còn ${unuploadedCount} ảnh chưa lên R2 — mở Kho ảnh để upload)`);
+      else if(publicImageCount>0)toast('Đã sao chép kèm định dạng và link ảnh R2');
+      else toast('Đã sao chép kèm định dạng');
     }
     catch(error) { toast('Không thể sao chép vào clipboard'); }
   }
@@ -100,7 +136,17 @@ export function createEditorFeature({api,escapeHtml,positionPopover,saveChapter,
         const remote=trimmed.match(/^!\[[^\]]*\]\((https?:\/\/[^\s)]+)\)$/i)||trimmed.match(/^\[img(?:=[^\]]+)?\](https?:\/\/[^\s\[]+)\[\/img\]$/i);
         const fallback=images?.[imageIndex++];
         const image=local?{id:local[1].replace(/\.[^.]+$/,''),url:`/api/image/${encodeURIComponent(local[1])}?project=${encodeURIComponent(state.project)}`}:remote?{id:'Ảnh',url:remote[1]}:fallback;
-        return image?`<div data-source-line="${lineIndex}"><a href="${escapeHtml(image.url)}" target="_blank" rel="noopener"><img class="inline-story-image" src="${escapeHtml(image.url)}" alt="${escapeHtml(image.id)}" loading="lazy"></a><span class="image-caption">${escapeHtml(image.id)}</span></div>`:'';
+        if(!image)return '';
+        const attrs=[`data-source-line="${lineIndex}"`];
+        if(local){
+          attrs.push(`data-local-image="${escapeHtml(local[1])}"`,`data-raw-markdown="${escapeHtml(trimmed)}"`);
+          if(state.imageUrls?.[local[1]])attrs.push(`data-public-url="${escapeHtml(state.imageUrls[local[1]])}"`);
+        }else if(remote){
+          attrs.push(`data-public-url="${escapeHtml(remote[1])}"`,`data-raw-markdown="${escapeHtml(trimmed)}"`);
+        }else if(fallback&&/^https?:\/\//i.test(fallback.url||'')){
+          attrs.push(`data-public-url="${escapeHtml(fallback.url)}"`);
+        }
+        return `<div ${attrs.join(' ')}><a href="${escapeHtml(image.url)}" target="_blank" rel="noopener"><img class="inline-story-image" src="${escapeHtml(image.url)}" alt="${escapeHtml(image.id)}" loading="lazy"></a><span class="image-caption">${escapeHtml(image.id)}</span></div>`;
       }
       if(!trimmed)return `<div class="paragraph-space" data-source-line="${lineIndex}"></div>`;
       if(trimmed==='* * *')return `<p data-source-line="${lineIndex}">${escapeHtml(line)}</p>`;

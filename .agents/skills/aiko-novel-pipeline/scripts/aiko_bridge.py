@@ -49,6 +49,13 @@ def _require_project_dir(project: str) -> Path:
     return project_dir
 
 
+COMBINED_IMAGE_RE = re.compile(
+    r"!\[[^\]\n]*\]\((?:[^()\n]|\([^()\n]*\))*\)|\[img(?:=[^\]]+)?\][^\[\n]+\[/img\]",
+    re.IGNORECASE,
+)
+R19_PLACEHOLDER_RE = re.compile(r"__20AGE_\d+__")
+
+
 def _foreign_lines(text: str) -> list[str]:
     from cores.chapters.files import has_foreign
 
@@ -57,6 +64,99 @@ def _foreign_lines(text: str) -> list[str]:
         if has_foreign(line):
             bad.append(f"L{line_no}: {line.strip()[:140]}")
     return bad
+
+
+def _edit_backup_dir(project_dir: Path) -> Path:
+    return project_dir / "translated" / ".edit-backup"
+
+
+def _chapter_backup_path(project_dir: Path, cid: str) -> Path:
+    return _edit_backup_dir(project_dir) / f"{cid}.bak"
+
+
+def _flatten_chapter_args(raw_chapters: list[list[str]] | None) -> list[str]:
+    if not raw_chapters:
+        return []
+    seen: set[str] = set()
+    result: list[str] = []
+    for group in raw_chapters:
+        for token in group:
+            for part in re.split(r"[,\s]+", str(token or "").strip()):
+                if not part:
+                    continue
+                if "/" in part or "\\" in part or ".." in part:
+                    raise SystemExit(f"Tên chương không hợp lệ: '{part}'.")
+                cid = part[:-3] if part.endswith(".md") else part
+                if not cid:
+                    raise SystemExit(f"Tên chương không hợp lệ: '{part}'.")
+                filename = f"{cid}.md"
+                if filename not in seen:
+                    seen.add(filename)
+                    result.append(filename)
+    return result
+
+
+def _discover_backed_up_chapters(project_dir: Path) -> list[str]:
+    from cores.chapters.files import sort_key_md
+
+    backup_dir = _edit_backup_dir(project_dir)
+    if not backup_dir.is_dir():
+        return []
+    names = [f"{p.stem}.md" for p in backup_dir.glob("*.bak") if p.is_file()]
+    names.sort(key=sort_key_md)
+    return names
+
+
+def _cleanup_empty_backup_dir(project_dir: Path) -> None:
+    backup_dir = _edit_backup_dir(project_dir)
+    if backup_dir.is_dir() and not any(backup_dir.iterdir()):
+        backup_dir.rmdir()
+
+
+def _extract_all_images(text: str) -> list[str]:
+    return COMBINED_IMAGE_RE.findall(str(text or ""))
+
+
+def _unrestored_placeholders(text: str) -> list[str]:
+    from cores.chapters.images import MARKER_RE
+
+    content = str(text or "")
+    return MARKER_RE.findall(content) + R19_PLACEHOLDER_RE.findall(content)
+
+
+def _validate_translated_structure(text: str, *, raw_has_body: bool = True) -> list[str]:
+    if not str(text or "").strip():
+        return ["File dịch đang trống."]
+    lines = str(text).splitlines()
+    first_idx = next((idx for idx, ln in enumerate(lines) if ln.strip()), None)
+    if first_idx is None:
+        return ["File dịch đang trống."]
+    first_line = lines[first_idx].strip()
+    if not first_line.startswith("# ") or not first_line[2:].strip():
+        return ["Thiếu dòng tiêu đề '# <Tiêu đề>' ở đầu chương."]
+    remaining = "\n".join(lines[first_idx + 1 :]).strip()
+    if raw_has_body and not remaining:
+        return ["Thiếu nội dung thân chương sau tiêu đề."]
+    return []
+
+
+def _validate_glossary_file(glossary_path: Path) -> tuple[int, list[str]]:
+    if not glossary_path.is_file():
+        return 0, []
+    valid_count = 0
+    bad_lines: list[int] = []
+    for line_no, raw_line in enumerate(glossary_path.read_text(encoding="utf-8").splitlines(), start=1):
+        if not raw_line.strip():
+            continue
+        src, sep, dst = raw_line.partition("=")
+        if not sep or not src.strip() or not dst.strip():
+            bad_lines.append(line_no)
+        else:
+            valid_count += 1
+    if bad_lines:
+        preview = ", ".join(map(str, bad_lines[:10]))
+        return valid_count, [f"glossary.txt sai định dạng 'Raw = Dịch' tại dòng: {preview}"]
+    return valid_count, []
 
 
 def _resolve_chapter_index(raw_files: list[str], chapter_arg: str | None, translated_dir: Path, *, require_translated: bool = False) -> int:
@@ -980,6 +1080,280 @@ def cmd_review_commit(args: argparse.Namespace) -> None:
     )
 
 
+def cmd_edit_backup(args: argparse.Namespace) -> None:
+    project_dir = _require_project_dir(args.project)
+    import shutil
+    from cores.chapters.files import scan_md_dir
+    from services.polish_review import review_path
+
+    trans_dir = project_dir / "translated"
+    target_chapters = _flatten_chapter_args(args.chapters)
+    if args.all:
+        all_names = [os.path.basename(p) for p in scan_md_dir(str(trans_dir))]
+        if target_chapters:
+            seen = set(target_chapters)
+            target_chapters.extend(name for name in all_names if name not in seen)
+        else:
+            target_chapters = all_names
+
+    if not target_chapters and not args.glossary:
+        if args.all:
+            raise SystemExit("Chưa có chương nào trong translated/ để sao lưu.")
+        raise SystemExit("Hãy truyền --chapter <chương>, --all, hoặc --glossary.")
+
+    for name in target_chapters:
+        if not (trans_dir / name).is_file():
+            raise SystemExit(f"Chương '{name}' chưa có bản dịch trong translated/.")
+
+    if not args.force:
+        conflicts = [name for name in target_chapters if review_path(trans_dir / name).exists()]
+        if conflicts:
+            raise SystemExit(
+                f"Chương đang có phiên duyệt hiệu đính (.polish-review) chưa lưu trên Web UI: {', '.join(conflicts)}. "
+                "Hãy hoàn tất trên Web UI hoặc truyền --force."
+            )
+
+    backup_dir = _edit_backup_dir(project_dir)
+    if target_chapters:
+        backup_dir.mkdir(parents=True, exist_ok=True)
+        for name in target_chapters:
+            shutil.copy2(trans_dir / name, _chapter_backup_path(project_dir, name[:-3]))
+
+    glossary_path = project_dir / "glossary.txt"
+    glossary_bak = project_dir / "glossary.txt.bak"
+    if args.glossary and glossary_path.is_file():
+        shutil.copy2(glossary_path, glossary_bak)
+
+    print(
+        json.dumps(
+            {
+                "ok": True,
+                "project": args.project,
+                "backed_up_count": len(target_chapters),
+                "chapters": target_chapters,
+                "glossary_backed_up": bool(args.glossary and glossary_bak.is_file()),
+                "backup_dir": str(backup_dir.resolve()),
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+
+
+def cmd_edit_verify(args: argparse.Namespace) -> None:
+    project_dir = _require_project_dir(args.project)
+    from cores.api_logging import log_project_api_call
+    from cores.chapters.files import load_md_chapter
+    from services.polish_review import create_review, review_path, save_translation
+
+    trans_dir = project_dir / "translated"
+    target_chapters = _flatten_chapter_args(args.chapters)
+    if not target_chapters:
+        target_chapters = _discover_backed_up_chapters(project_dir)
+    check_glossary = bool(
+        args.glossary or (not args.chapters and (project_dir / "glossary.txt.bak").is_file())
+    )
+    if not target_chapters and not check_glossary:
+        raise SystemExit(
+            "Không tìm thấy bản sao lưu nào trong translated/.edit-backup/ "
+            "(hãy chạy edit-backup trước hoặc truyền --chapter / --glossary)."
+        )
+
+    errors: list[str] = []
+    records: list[tuple[str, str, Path, Path, str, str | None, bool]] = []
+    for name in target_chapters:
+        cid = name[:-3]
+        trans_path = trans_dir / name
+        raw_path = project_dir / "raw" / name
+        bak_path = _chapter_backup_path(project_dir, cid)
+        if not trans_path.is_file():
+            errors.append(f"{name}: Không tìm thấy file dịch trong translated/.")
+            continue
+
+        edited_text = trans_path.read_text(encoding="utf-8")
+        backup_text = bak_path.read_text(encoding="utf-8") if bak_path.is_file() else None
+        if args.pending:
+            if backup_text is None:
+                errors.append(f"{name}: Cần chạy edit-backup trước khi dùng --pending.")
+            if review_path(trans_path).exists():
+                errors.append(f"{name}: Đang có phiên .polish-review chưa lưu trên Web UI.")
+
+        raw_has_body = (
+            bool(load_md_chapter(str(raw_path)).get("content", "").strip())
+            if raw_path.is_file()
+            else True
+        )
+        for err in _validate_translated_structure(edited_text, raw_has_body=raw_has_body):
+            errors.append(f"{name}: {err}")
+
+        leaked = _unrestored_placeholders(edited_text)
+        if leaked:
+            errors.append(
+                f"{name}: Còn sót mã placeholder nội bộ chưa khôi phục: {', '.join(leaked[:5])}"
+            )
+
+        if not args.allow_image_change:
+            edited_imgs = _extract_all_images(edited_text)
+            if backup_text is not None:
+                ref_imgs = _extract_all_images(backup_text)
+            elif raw_path.is_file():
+                ref_imgs = _extract_all_images(raw_path.read_text(encoding="utf-8"))
+            else:
+                ref_imgs = None
+            if ref_imgs is not None and edited_imgs != ref_imgs:
+                errors.append(
+                    f"{name}: Thẻ ảnh bị mất, thêm lạ hoặc sai thứ tự "
+                    f"(trước={len(ref_imgs)}, sau={len(edited_imgs)}). "
+                    "Truyền --allow-image-change nếu chủ đích đổi ảnh."
+                )
+
+        if not args.allow_foreign:
+            foreign = _foreign_lines(edited_text)
+            if foreign:
+                errors.append(
+                    f"{name}: Còn sót {len(foreign)} dòng chứa ký tự ngoại ngữ ({'; '.join(foreign[:5])})"
+                )
+
+        changed = (backup_text is None) or (edited_text != backup_text)
+        records.append((name, cid, trans_path, bak_path, edited_text, backup_text, changed))
+
+    glossary_terms = 0
+    if check_glossary:
+        glossary_terms, g_errs = _validate_glossary_file(project_dir / "glossary.txt")
+        errors.extend(g_errs)
+
+    if errors:
+        raise SystemExit("Kiểm tra sau chỉnh sửa thất bại:\n- " + "\n- ".join(errors))
+
+    changed_chapters: list[str] = []
+    unchanged_chapters: list[str] = []
+    for name, cid, trans_path, bak_path, edited_text, backup_text, changed in records:
+        if not changed:
+            unchanged_chapters.append(name)
+            if bak_path.is_file() and not args.keep_unchanged_backups:
+                bak_path.unlink(missing_ok=True)
+            continue
+        changed_chapters.append(name)
+        if args.pending:
+            assert backup_text is not None
+            save_translation(trans_path, backup_text)
+            create_review(trans_path, backup_text, edited_text)
+            log_project_api_call(
+                cid,
+                "polish",
+                "antigravity:direct-edit",
+                "Direct surgical edit (pending Web UI diff review)",
+                edited_text,
+                ok=True,
+            )
+        else:
+            save_translation(trans_path, edited_text)
+            log_project_api_call(
+                cid,
+                "polish",
+                "antigravity:direct-edit",
+                "Direct surgical edit",
+                edited_text,
+                ok=True,
+            )
+
+    _cleanup_empty_backup_dir(project_dir)
+    print(
+        json.dumps(
+            {
+                "ok": True,
+                "project": args.project,
+                "mode": "pending_review" if args.pending else "saved_direct",
+                "verified_count": len(target_chapters),
+                "changed_count": len(changed_chapters),
+                "changed_chapters": changed_chapters,
+                "unchanged_count": len(unchanged_chapters),
+                "glossary_verified": check_glossary,
+                "glossary_terms_count": glossary_terms if check_glossary else None,
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+
+
+def cmd_edit_rollback(args: argparse.Namespace) -> None:
+    project_dir = _require_project_dir(args.project)
+    from cores.storage.project import _atomic_text
+    from services.polish_review import review_path, save_translation
+
+    trans_dir = project_dir / "translated"
+    explicit_chapters = _flatten_chapter_args(args.chapters)
+    discovered_chapters = _discover_backed_up_chapters(project_dir)
+    if explicit_chapters:
+        if args.all:
+            seen = set(explicit_chapters)
+            target_chapters = list(explicit_chapters) + [
+                n for n in discovered_chapters if n not in seen
+            ]
+        else:
+            target_chapters = explicit_chapters
+    elif args.all or not args.glossary:
+        target_chapters = discovered_chapters
+    else:
+        target_chapters = []
+
+    if not target_chapters and not args.glossary:
+        raise SystemExit(
+            "Không tìm thấy bản sao lưu nào trong translated/.edit-backup/ để khôi phục."
+        )
+
+    missing_baks = [
+        name
+        for name in target_chapters
+        if not _chapter_backup_path(project_dir, name[:-3]).is_file()
+    ]
+    if missing_baks:
+        raise SystemExit(
+            f"Thiếu bản sao lưu (.bak) cho chương: {', '.join(missing_baks)}"
+        )
+
+    if not args.discard_pending:
+        conflicts = [name for name in target_chapters if review_path(trans_dir / name).exists()]
+        if conflicts:
+            raise SystemExit(
+                f"Chương đang có phiên .polish-review chưa lưu trên Web UI: {', '.join(conflicts)}. "
+                "Truyền --discard-pending nếu muốn hủy luôn phiên duyệt đó."
+            )
+
+    glossary_path = project_dir / "glossary.txt"
+    glossary_bak = project_dir / "glossary.txt.bak"
+    if args.glossary and not glossary_bak.is_file():
+        raise SystemExit("Không tìm thấy bản sao lưu glossary.txt.bak để khôi phục.")
+
+    for name in target_chapters:
+        cid = name[:-3]
+        trans_path = trans_dir / name
+        bak_path = _chapter_backup_path(project_dir, cid)
+        save_translation(trans_path, bak_path.read_text(encoding="utf-8"))
+        if args.discard_pending:
+            review_path(trans_path).unlink(missing_ok=True)
+        bak_path.unlink(missing_ok=True)
+    _cleanup_empty_backup_dir(project_dir)
+
+    if args.glossary:
+        _atomic_text(glossary_path, glossary_bak.read_text(encoding="utf-8"))
+        glossary_bak.unlink(missing_ok=True)
+
+    print(
+        json.dumps(
+            {
+                "ok": True,
+                "project": args.project,
+                "restored_chapters": target_chapters,
+                "glossary_restored": bool(args.glossary),
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Aiko Novel Pipeline Bridge for direct Antigravity orchestration."
@@ -1071,6 +1445,32 @@ def build_parser() -> argparse.ArgumentParser:
     p_rvc.add_argument("--bundle", required=True)
     p_rvc.add_argument("--in", dest="input", required=True)
     p_rvc.set_defaults(func=cmd_review_commit)
+
+    p_eb = sub.add_parser("edit-backup", help="Backup translated chapters and/or glossary.txt before surgical direct edits.")
+    p_eb.add_argument("--project", required=True)
+    p_eb.add_argument("--chapter", dest="chapters", action="append", nargs="+", help="Chapter(s) to backup (e.g. v1_c1_s1.md)")
+    p_eb.add_argument("--all", action="store_true", help="Backup all existing files in translated/")
+    p_eb.add_argument("--glossary", action="store_true", help="Backup glossary.txt")
+    p_eb.add_argument("--force", action="store_true", help="Allow backup even if a .polish-review session is pending")
+    p_eb.set_defaults(func=cmd_edit_backup)
+
+    p_ev = sub.add_parser("edit-verify", help="Verify structure, images, placeholders, and foreign characters after surgical direct edits.")
+    p_ev.add_argument("--project", required=True)
+    p_ev.add_argument("--chapter", dest="chapters", action="append", nargs="+", help="Specific chapter(s) to verify (defaults to all backed-up chapters)")
+    p_ev.add_argument("--glossary", action="store_true", help="Validate glossary.txt line format")
+    p_ev.add_argument("--pending", action="store_true", help="Push changes into Web UI .polish-review diff session instead of saving live")
+    p_ev.add_argument("--allow-foreign", action="store_true")
+    p_ev.add_argument("--allow-image-change", action="store_true")
+    p_ev.add_argument("--keep-unchanged-backups", action="store_true")
+    p_ev.set_defaults(func=cmd_edit_verify)
+
+    p_er = sub.add_parser("edit-rollback", help="Restore translated chapters and/or glossary.txt from edit-backup snapshots.")
+    p_er.add_argument("--project", required=True)
+    p_er.add_argument("--chapter", dest="chapters", action="append", nargs="+", help="Specific chapter(s) to restore")
+    p_er.add_argument("--all", action="store_true", help="Restore all backed-up chapters in translated/.edit-backup/")
+    p_er.add_argument("--glossary", action="store_true", help="Restore glossary.txt from glossary.txt.bak")
+    p_er.add_argument("--discard-pending", action="store_true", help="Also remove active .polish-review sessions on restored chapters")
+    p_er.set_defaults(func=cmd_edit_rollback)
 
     return parser
 

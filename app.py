@@ -16,6 +16,7 @@ from cores.config.runtime import SETTINGS_FILE, ensure_settings_migrated
 from providers.registry import pipeline_config, provider_payload
 from services.exporting import BookExportService
 from services.library import LibraryService
+from services.library.image_shelf import project_r2_image_map, upload_project_images
 from services.importing import ChapterImportService
 from services.ai_logs import AiLogService
 from services import api_keys as api_key_service
@@ -225,6 +226,12 @@ project_routes = ProjectRoutes(
     import_preview=chapter_import_service.preview,
     import_confirm=chapter_import_service.confirm,
     import_cancel=chapter_import_service.cancel,
+    upload_shelf_images=lambda project_path: upload_project_images(
+        project_path,
+        configuration=configuration_service,
+        boto3_module=boto3,
+    ),
+    project_image_urls=project_r2_image_map,
 )
 settings_routes = SettingsRoutes(
     configuration=configuration_service,

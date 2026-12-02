@@ -43,32 +43,141 @@ export function imageLineEnd(text,item){
   return null;
 }
 
+async function copyToClipboard(text, dialog) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const input = document.createElement('textarea');
+  input.value = text;
+  dialog.append(input);
+  input.select();
+  const copied = document.execCommand('copy');
+  input.remove();
+  if (!copied) throw Error();
+}
+
+function syncStateImageUrls(state, items, imageUrls) {
+  const next = { ...(state.imageUrls || {}), ...(imageUrls || {}) };
+  for (const item of items || []) {
+    if (item?.url?.startsWith('/api/image/') && item.remote_url && item.name) {
+      next[item.name] = item.remote_url;
+    }
+  }
+  state.imageUrls = next;
+}
+
 export function bindImageShelf({api,state,toast,openChapter,editorFeature,showView}) {
   const el=id=>document.querySelector('#'+id);
   const dialog=el('imageShelf');
   if(!dialog)return;
   const grid=el('imageShelfItems'), status=el('imageShelfStatus'), file=el('imageShelfFile');
-  const search=el('imageShelfSearch');
-  let endpoint, entries=[];
+  const search=el('imageShelfSearch'), uploadAllBtn=el('imageShelfUploadAll');
+  let endpoint, entries=[], uploading=false;
   search.oninput=render;
   async function refresh(url){
     status.textContent='Đang tải ảnh…';
     grid.replaceChildren();
-    const {items}=await api(url);
+    const {items,image_urls}=await api(url);
     if(url!==endpoint||!dialog.open)return;
+    syncStateImageUrls(state,items,image_urls);
     entries=items.map(shelfEntry).sort(compareImages);
     render();
   }
+  function updateUploadButton(){
+    if(!uploadAllBtn)return;
+    const hasLocal=entries.some(entry=>entry.item.url.startsWith('/api/image/'));
+    uploadAllBtn.disabled=uploading||!hasLocal;
+  }
   function render(){
     grid.replaceChildren();
+    const localEntries=entries.filter(entry=>entry.item.url.startsWith('/api/image/'));
+    const uploadedCount=localEntries.filter(entry=>Boolean(entry.item.remote_url)).length;
+    updateUploadButton();
     const items=entries.filter(shelfFilter(search.value)).map(entry=>entry.item);
-    status.textContent=search.value.trim()?items.length+' / '+entries.length+' ảnh':items.length?items.length+' ảnh':'Truyện chưa có ảnh.';
+    const r2Suffix=localEntries.length?` · ${uploadedCount} đã lên R2`:'';
+    status.textContent=search.value.trim()
+      ? `${items.length} / ${entries.length} ảnh${r2Suffix}`
+      : (items.length?`${items.length} ảnh${r2Suffix}`:'Truyện chưa có ảnh.');
     for(const item of items){
       const card=document.createElement('article'), img=document.createElement('img');
-      const name=document.createElement('p'), button=document.createElement('button');
+      const name=document.createElement('p');
       img.src=item.url; img.loading='lazy'; img.alt=item.name; img.referrerPolicy='no-referrer';
       const match=item.name.match(/^v(\d+)_c(\d+)_s(\d+)_img_.*?_(\d+)\.[^.]+$/i);
       name.textContent=match?'Tập '+match[1]+' · Chương '+match[2]+' · Ảnh '+Number(match[4]):item.name;
+      name.title=item.name;
+      const isLocal=item.url.startsWith('/api/image/');
+      const remoteUrl=item.remote_url||(!isLocal?item.url:'');
+      let copyControl;
+      if(remoteUrl){
+        const details=document.createElement('details');
+        details.className='shelf-copy-menu';
+        const summary=document.createElement('summary');
+        summary.className='shelf-copy-trigger';
+        const badge=document.createElement('span');
+        badge.className='shelf-r2-badge';
+        badge.textContent=isLocal?'R2':'Web';
+        const label=document.createElement('span');
+        label.setAttribute('data-copy-label','');
+        label.textContent='Sao chép mã';
+        const caret=document.createElement('span');
+        caret.className='shelf-caret';
+        caret.setAttribute('aria-hidden','true');
+        caret.textContent='▾';
+        summary.append(badge,label,caret);
+        const popover=document.createElement('div');
+        popover.className='shelf-copy-popover';
+        popover.setAttribute('role','menu');
+        const stem=item.name.replace(/\.[^.]+$/,'')||'anh';
+        const options=[
+          {text:'Markdown ![](…)', value:`![${stem}](${remoteUrl})`},
+          {text:'BBCode [img]…[/img]', value:`[img]${remoteUrl}[/img]`},
+          {text:'Link ảnh trực tiếp', value:remoteUrl},
+        ];
+        if(isLocal)options.push({text:'Mã nội bộ (../image)', value:item.markup, local:true});
+        for(const opt of options){
+          const btn=document.createElement('button');
+          btn.type='button';
+          btn.setAttribute('role','menuitem');
+          if(opt.local)btn.className='shelf-copy-local';
+          btn.textContent=opt.text;
+          btn.onclick=async()=>{
+            try{
+              await copyToClipboard(opt.value,dialog);
+              details.open=false;
+              label.textContent='✓ Đã sao chép';
+              clearTimeout(details.resetLabel);
+              details.resetLabel=setTimeout(()=>{label.textContent='Sao chép mã';},1800);
+            }catch{
+              details.open=false;
+              status.textContent=opt.value;
+            }
+          };
+          popover.append(btn);
+        }
+        details.ontoggle=()=>{
+          if(!details.open)return;
+          grid.querySelectorAll('details.shelf-copy-menu[open]').forEach(other=>{
+            if(other!==details)other.open=false;
+          });
+        };
+        details.append(summary,popover);
+        copyControl=details;
+      }else{
+        const button=document.createElement('button');
+        button.type='button';
+        button.textContent='Sao chép mã ảnh';
+        button.className='shelf-copy';
+        button.onclick=async()=>{
+          try{
+            await copyToClipboard(item.markup,dialog);
+            button.textContent='✓ Đã sao chép';
+            clearTimeout(button.resetLabel);
+            button.resetLabel=setTimeout(()=>button.textContent='Sao chép mã ảnh',1800);
+          }catch{status.textContent=item.markup;}
+        };
+        copyControl=button;
+      }
       const linked=new Set((item.chapters||[]).map(id=>id+'.md'));
       if(!linked.size){
         const id=item.name.match(/^(v\d+_c\d+_s\d+)(?:_|\.)/i)?.[1];
@@ -97,35 +206,56 @@ export function bindImageShelf({api,state,toast,openChapter,editorFeature,showVi
             view.refresh();view.setCursor(cursor);view.scrollIntoView(cursor,90);view.focus();
           });
         };
-        card.ondblclick=event=>{if(!button.contains(event.target))jump();};
+        card.ondblclick=event=>{if(!copyControl.contains(event.target))jump();};
         img.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();jump();}};
       }
-      name.title=item.name;
-      button.textContent='Sao chép mã ảnh';
-      button.className='shelf-copy';
-      button.onclick=async()=>{
-        try{
-          if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(item.markup);
-          else {
-            const input=document.createElement('textarea');input.value=item.markup;dialog.append(input);
-            input.select();const copied=document.execCommand('copy');input.remove();
-            if(!copied)throw Error();
-          }
-          button.textContent='✓ Đã sao chép';
-          clearTimeout(button.resetLabel);
-          button.resetLabel=setTimeout(()=>button.textContent='Sao chép mã ảnh',1800);
-        }catch{status.textContent=item.markup;}
-      };
-      card.append(img,name,button);grid.append(card);
+      card.append(img,name,copyControl);grid.append(card);
     }
   }
+  dialog.addEventListener('click',event=>{
+    if(event.target.closest('details.shelf-copy-menu'))return;
+    grid.querySelectorAll('details.shelf-copy-menu[open]').forEach(openMenu=>{openMenu.open=false;});
+  });
   el('imageShelfButton').onclick=()=>{
     if(!state.project)return toast('Hãy chọn truyện trước');
     endpoint='/api/image-shelf?project='+encodeURIComponent(state.project);
-    entries=[];search.value='';dialog.showModal();search.focus();refresh(endpoint).catch(e=>status.textContent=e.message);
+    entries=[];search.value='';updateUploadButton();dialog.showModal();search.focus();refresh(endpoint).catch(e=>status.textContent=e.message);
   };
   el('imageShelfClose').onclick=()=>dialog.close();
   el('imageShelfAdd').onclick=()=>file.click();
+  if(uploadAllBtn){
+    uploadAllBtn.onclick=async()=>{
+      if(!state.project||uploading)return;
+      const project=state.project;
+      uploading=true;
+      uploadAllBtn.disabled=true;
+      uploadAllBtn.textContent='Đang upload…';
+      status.textContent='Đang upload toàn bộ ảnh lên Cloudflare R2…';
+      try{
+        const res=await api('/api/image-shelf/upload-r2?project='+encodeURIComponent(project),{method:'POST'});
+        if(state.project!==project)return;
+        syncStateImageUrls(state,res.items,res.image_urls);
+        entries=(res.items||[]).map(shelfEntry).sort(compareImages);
+        editorFeature?.renderMarkdownEditors?.();
+        if(dialog.open)render();
+        let message;
+        if(!res.total)message='Truyện chưa có ảnh cục bộ để upload';
+        else if(res.uploaded>0)message=`Đã upload ${res.uploaded} ảnh mới lên R2 (tổng ${res.total} ảnh)`;
+        else message=`Tất cả ${res.total} ảnh đã có sẵn trên R2`;
+        status.textContent=message;
+        toast(message);
+      }catch(error){
+        if(state.project===project){
+          status.textContent=error.message;
+          toast(error.message);
+        }
+      }finally{
+        uploading=false;
+        uploadAllBtn.textContent='Upload tất cả lên R2';
+        updateUploadButton();
+      }
+    };
+  }
   file.onchange=async()=>{
     const url=endpoint, files=Array.from(file.files);file.value='';
     try{

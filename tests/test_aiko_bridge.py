@@ -12,8 +12,8 @@ BRIDGE = APP_ROOT / ".agents" / "skills" / "aiko-novel-pipeline" / "scripts" / "
 
 
 class AikoBridgeTests(unittest.TestCase):
-    def _run_bridge(self, *args: str) -> dict:
-        completed = subprocess.run(
+    def _run_bridge_raw(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
             [sys.executable, str(BRIDGE), *args],
             cwd=str(APP_ROOT),
             capture_output=True,
@@ -22,9 +22,11 @@ class AikoBridgeTests(unittest.TestCase):
             errors="replace",
             timeout=30,
         )
+
+    def _run_bridge(self, *args: str) -> dict:
+        completed = self._run_bridge_raw(*args)
         if completed.returncode != 0:
             self.fail(f"Bridge failed ({completed.returncode}): {completed.stderr}\n{completed.stdout}")
-        lines = [ln for ln in completed.stdout.strip().splitlines() if ln.strip()]
         # Find trailing JSON block
         raw_out = completed.stdout.strip()
         start = raw_out.find("{")
@@ -122,6 +124,105 @@ class AikoBridgeTests(unittest.TestCase):
                 )
                 r_commit = self._run_bridge("review-commit", "--project", project_name, "--bundle", str(r_dir), "--in", str(r_res))
                 self.assertEqual(r_commit["score"], 9.5)
+        finally:
+            import shutil
+            shutil.rmtree(project_dir, ignore_errors=True)
+
+    def test_surgical_edit_backup_verify_pending_and_rollback(self):
+        project_name = "_test_aiko_edit_tmp"
+        project_dir = APP_ROOT / "truyen" / project_name
+        try:
+            raw_dir = project_dir / "raw"
+            trans_dir = project_dir / "translated"
+            raw_dir.mkdir(parents=True, exist_ok=True)
+            trans_dir.mkdir(parents=True, exist_ok=True)
+
+            orig_c1 = (
+                "# Chương 1: Lễ nhập học\n\n"
+                "\"Chào cậu,\" Samuel nói.\n\n"
+                "![minh hoa](../image/v1_c1_s1_img_1.png)\n"
+            )
+            orig_c2 = "# Chương 2: Lớp học\n\nBenisha bước vào lớp.\n"
+            orig_glossary = "사무엘 = Samuel Azyan\n"
+
+            (raw_dir / "v1_c1_s1.md").write_text(
+                "# 제1화\n\n안녕.\n\n![minh hoa](../image/v1_c1_s1_img_1.png)\n",
+                encoding="utf-8",
+            )
+            (raw_dir / "v1_c2_s1.md").write_text("# 제2화\n\n베니샤.\n", encoding="utf-8")
+            (trans_dir / "v1_c1_s1.md").write_text(orig_c1, encoding="utf-8")
+            (trans_dir / "v1_c2_s1.md").write_text(orig_c2, encoding="utf-8")
+            (project_dir / "glossary.txt").write_text(orig_glossary, encoding="utf-8")
+
+            # 1. Backup all chapters and glossary
+            backup_res = self._run_bridge("edit-backup", "--project", project_name, "--all", "--glossary")
+            self.assertEqual(backup_res["backed_up_count"], 2)
+            self.assertTrue(backup_res["glossary_backed_up"])
+            backup_dir = trans_dir / ".edit-backup"
+            self.assertTrue((backup_dir / "v1_c1_s1.bak").is_file())
+            self.assertTrue((backup_dir / "v1_c2_s1.bak").is_file())
+            self.assertTrue((project_dir / "glossary.txt.bak").is_file())
+
+            # 2a. Failure check: deleted image tag
+            (trans_dir / "v1_c1_s1.md").write_text(
+                "# Chương 1: Lễ nhập học\n\n\"Chào em,\" Samuel nói.\n",
+                encoding="utf-8",
+            )
+            fail_img = self._run_bridge_raw("edit-verify", "--project", project_name)
+            self.assertNotEqual(fail_img.returncode, 0)
+            self.assertTrue((backup_dir / "v1_c1_s1.bak").is_file())
+
+            # 2b. Failure check: leftover Korean text
+            (trans_dir / "v1_c1_s1.md").write_text(
+                "# Chương 1: Lễ nhập học\n\n\"안녕,\" Samuel nói.\n\n![minh hoa](../image/v1_c1_s1_img_1.png)\n",
+                encoding="utf-8",
+            )
+            fail_foreign = self._run_bridge_raw("edit-verify", "--project", project_name)
+            self.assertNotEqual(fail_foreign.returncode, 0)
+
+            # 2c. Failure check: invalid glossary line without '='
+            edited_c1 = (
+                "# Chương 1: Lễ nhập học\n\n"
+                "\"Chào em,\" Samuel nói.\n\n"
+                "![minh hoa](../image/v1_c1_s1_img_1.png)\n"
+            )
+            (trans_dir / "v1_c1_s1.md").write_text(edited_c1, encoding="utf-8")
+            (project_dir / "glossary.txt").write_text("invalid_line_without_equals\n", encoding="utf-8")
+            fail_glossary = self._run_bridge_raw("edit-verify", "--project", project_name)
+            self.assertNotEqual(fail_glossary.returncode, 0)
+
+            # 3. Valid direct verify + unchanged backup cleanup
+            (project_dir / "glossary.txt").write_text("사무엘 = Samuel\n", encoding="utf-8")
+            verify_res = self._run_bridge("edit-verify", "--project", project_name)
+            self.assertEqual(verify_res["mode"], "saved_direct")
+            self.assertEqual(verify_res["changed_count"], 1)
+            self.assertEqual(verify_res["unchanged_count"], 1)
+            self.assertEqual(verify_res["changed_chapters"], ["v1_c1_s1.md"])
+            self.assertFalse((backup_dir / "v1_c2_s1.bak").exists())
+            self.assertTrue((backup_dir / "v1_c1_s1.bak").is_file())
+
+            # 4. Rollback all backed-up chapters and glossary
+            rollback_res = self._run_bridge("edit-rollback", "--project", project_name, "--all", "--glossary")
+            self.assertEqual(rollback_res["restored_chapters"], ["v1_c1_s1.md"])
+            self.assertTrue(rollback_res["glossary_restored"])
+            self.assertEqual((trans_dir / "v1_c1_s1.md").read_text(encoding="utf-8"), orig_c1)
+            self.assertEqual((project_dir / "glossary.txt").read_text(encoding="utf-8"), orig_glossary)
+            self.assertFalse((project_dir / "glossary.txt.bak").exists())
+            self.assertFalse(backup_dir.exists())
+
+            # 5. Pending Web UI diff-review + conflict check
+            self._run_bridge("edit-backup", "--project", project_name, "--chapter", "v1_c1_s1.md")
+            (trans_dir / "v1_c1_s1.md").write_text(edited_c1, encoding="utf-8")
+            pending_res = self._run_bridge("edit-verify", "--project", project_name, "--pending")
+            self.assertEqual(pending_res["mode"], "pending_review")
+            self.assertEqual((trans_dir / "v1_c1_s1.md").read_text(encoding="utf-8"), orig_c1)
+            review_file = trans_dir / ".polish-review" / "v1_c1_s1.md.json"
+            self.assertTrue(review_file.is_file())
+            review_payload = json.loads(review_file.read_text(encoding="utf-8"))
+            self.assertEqual(review_payload["proposed"], edited_c1)
+
+            conflict_res = self._run_bridge_raw("edit-backup", "--project", project_name, "--chapter", "v1_c1_s1.md")
+            self.assertNotEqual(conflict_res.returncode, 0)
         finally:
             import shutil
             shutil.rmtree(project_dir, ignore_errors=True)

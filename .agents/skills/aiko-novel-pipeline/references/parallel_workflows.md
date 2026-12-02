@@ -1,6 +1,6 @@
 # Parallel Subagent & Workflow Patterns for Aiko Novel Pipeline
 
-When the user asks to process many chapters (e.g., building a glossary across 100–400+ chapters, reviewing 50 chapters, or translating/polishing a multi-chapter arc), use Antigravity's native subagents (`invoke_subagent` with `TypeName: "self"` or `run_workflow`) to run in parallel while strictly routing all prompt preparation and file persistence through `aiko_bridge.py`.
+When the user asks to process many chapters (e.g., building a glossary across 100–400+ chapters, reviewing 50 chapters, translating/polishing a multi-chapter arc, or applying surgical pronoun/terminology fixes across dozens of translated chapters), use Antigravity's native subagents (`invoke_subagent` with `TypeName: "self"` or `run_workflow`) to run in parallel while routing full-stage prompt preparation/persistence through `aiko_bridge.py` (`*-prepare`/`*-commit`) and guarding surgical direct edits through `edit-backup` / `edit-verify`.
 
 ---
 
@@ -69,3 +69,26 @@ When `translate-prepare` reports non-empty `"untranslated_r19"` in `meta.json`:
    }
    ```
 3. Pass `--r19-map "<scratch>/r19_map.json"` to `translate-commit`. The bridge automatically caches those new R19 words into `data/r19_words.txt` and restores capitalization/casing in the chapter!
+
+---
+
+## 5. Fast Multi-Chapter Surgical Edits (Pronouns / Terminology / Review Fixes)
+
+When updating pronouns, terminology, or `review.json` fixes across many translated chapters (e.g., chapters 10–60):
+
+1. **Discover exact affected chapters**: Grep `truyen/<Project>/translated/` (or inspect `review.json`) for the target character/term/issue so you only touch chapters that actually need edits. Also read `characters.md` / `pronouns.json` (plus `raw/<chapter>.md` during edits) to verify context and gender/address rules.
+2. **Backup once in Coordinator**:
+   ```powershell
+   python ".agents/skills/aiko-novel-pipeline/scripts/aiko_bridge.py" edit-backup --project "<Project>" --chapter v1_c10_s1.md v1_c11_s1.md ... --glossary
+   ```
+3. **Fan out disjoint chapter slices to parallel `self` subagents**:
+   - Assign non-overlapping chapter lists to each subagent (e.g., 5–10 chapters per worker).
+   - Instruct subagents to read matching `raw/<chapter>.md` context, apply surgical `edit_file` changes directly to `translated/<chapter>.md` (preserving `# <Tiêu đề>` and all image tags), and **not** run `edit-backup` or `edit-verify` individually.
+   - Only the Coordinator edits `glossary.txt` (if needed) to avoid conflicting concurrent writes.
+4. **Verify & Commit once in Coordinator**:
+   ```powershell
+   python ".agents/skills/aiko-novel-pipeline/scripts/aiko_bridge.py" edit-verify --project "<Project>"
+   # Or add --pending to send diffs into Web UI .polish-review instead of saving directly
+   ```
+   - If `edit-verify` reports any missing image tag, broken structure, or leftover foreign script, fix the reported chapter(s) and re-run `edit-verify` (`.edit-backup` stays intact until `edit-verify` succeeds).
+   - If character pronoun pairs changed, sync `pronouns.json` afterwards via `pronouns-prepare` / `pronouns-commit`.

@@ -1,6 +1,17 @@
 {
     "versions": [
         {
+            "version": "1.4.21",
+            "date": "2026-12-02",
+            "title": "Có gì mới?",
+            "summary": "",
+            "highlights": [
+                "**Kho ảnh:** Thêm nút **Upload tất cả lên R2** (dùng chung cache với Hako, không upload trùng) và menu **`Sao chép mã ▾`** lấy nhanh Markdown `![](…)`, BBCode `[img]…[/img]`, link trực tiếp hoặc mã nội bộ.",
+                "**Sao chép chương:** Tự động gắn link ảnh R2 công khai khi bấm **Sao chép**, dán sang Hako, Docs hay web ngoài giữ nguyên cả chữ lẫn ảnh mà không ảnh hưởng xuất EPUB/DOCX.",
+                "**Kỹ năng Antigravity:** Hỗ trợ sửa trực tiếp từng đoạn dịch và thuật ngữ (thay vì phải chạy lại cả chương), kèm tự sao lưu, kiểm tra thiếu ảnh/sót ngoại ngữ và duyệt Diff trên app."
+            ]
+        },
+        {
             "version": "1.4.20",
             "date": "2026-11-29",
             "title": "Có gì mới?",

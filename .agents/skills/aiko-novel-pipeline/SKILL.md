@@ -4,22 +4,31 @@ description: >-
   Direct Antigravity controller for Aiko App Translator novel projects in `truyen/`.
   Activate whenever the user asks to inspect novel progress, build or update glossary/context,
   analyze character profiles (`characters.json`), translate chapters, polish/edit translations,
+  make surgical direct edits to translated chapters (`translated/*.md`) or `glossary.txt`,
   extract or update pronouns (`pronouns.json`), or review translated chapters (`review.json`)
   directly from Antigravity. Reuses 100% of the project's optimized Python `cores/` logic.
 ---
 
 # Aiko Novel Pipeline — Direct Antigravity Controller
 
-This skill lets you run all AI stages of **Aiko App Translator** directly inside Antigravity (zero external browser/CLI wrapper overhead, full visibility, parallel subagents) while **reusing 100% of the user's optimized Python code in `cores/` and `services/`**.
+This skill lets you run all AI stages of **Aiko App Translator** directly inside Antigravity (zero external browser/CLI wrapper overhead, full visibility, parallel subagents) while **reusing 100% of the user's optimized Python code in `cores/` and `services/`**, and safely performing **surgical direct edits** on existing translations and glossary entries.
 
 ## Golden Rules (MUST FOLLOW)
 
-1. **NEVER hand-craft prompts or write directly to `truyen/<Project>/` files** (`translated/*.md`, `context.json`, `glossary.txt`, `characters.json`, `pronouns.json`, `review.json`).
-2. **ALWAYS go through [aiko_bridge.py](./scripts/aiko_bridge.py)**:
+1. **Use [aiko_bridge.py](./scripts/aiko_bridge.py) (`*-prepare` / `*-commit`) for full-stage generation and structured JSON stores**:
+   - Use `translate-*` for untranslated chapters, `polish-*` for full-chapter rewrites, and `glossary-*` / `characters-*` / `pronouns-*` / `review-*` for batch extraction or quality reviews.
+   - **NEVER edit `characters.md` directly** (it is a one-way read-only export regenerated from `characters.json`).
+   - Do not hand-edit structured JSON stores (`characters.json`, `pronouns.json`, `review.json`, `context.json`) directly so schemas, chapter milestones (`vX_cY_sZ`), and user-locked fields stay intact.
+2. **Use direct `edit_file` guarded by `edit-backup` + `edit-verify` for surgical edits on `translated/*.md` and `glossary.txt`**:
+   - Prefer surgical `edit_file` over full-chapter `polish-*` whenever fixing specific `review.json` issues, smoothing isolated passages, refactoring character names/pronouns across chapters, or adding/updating a few `Raw = Dịch` lines in `glossary.txt`.
+   - Mandatory 3-step workflow:
+     1. Run `edit-backup` before modifying any file (blocks accidental overwrites when Web UI `.polish-review` is pending unless `--force` is passed).
+     2. Read the matching `raw/<chapter>.md` passage (and `characters.md` / `pronouns.json` for gender and address) before applying `edit_file`; keep `# <Tiêu đề>` on line 1 and all `![...](...)` / `[img]...[/img]` tags intact.
+     3. Run `edit-verify` immediately afterward (checks title/body structure, image tags vs backup/raw, leftover `__20AGE_*__` / `[[IMAGE_*]]` placeholders, `has_foreign`, and `glossary.txt` formatting; logs to `Nhật ký AI`). Add `--pending` if the user wants to review red/green inline diffs in the Web UI before saving.
+3. **Always read 100% of every `*-prepare` prompt bundle before generating**:
    - Run `*-prepare` to generate the exact R19-masked, image-marker-tagged, glossary-filtered, character-snapshot-filtered prompt bundle into `<ArtifactDir>/scratch/<bundle>/`.
    - Read **100%** of `prompt.md` and every file listed in `"reference_files"` (`characters.md`, `pronouns_snapshot.json`). **If `read_file` truncates a long `prompt.md`, immediately read the remaining line ranges with `StartLine`/`EndLine` until EOF — never generate from a truncated prompt!**
-   - Write your raw AI output (`###TITLE###...###END###`, `###START###...###END###`, or JSON) to `<bundle>/result.txt`.
-   - Run `*-commit` so Aiko's native validators check formatting, restore R19 placeholders, verify image markers, catch leftover foreign characters, respect locked pronouns/character fields, create `.bak` backups, and log to `Nhật ký AI`.
+   - Write your raw AI output (`###TITLE###...###END###`, `###START###...###END###`, or JSON) to `<bundle>/result.txt` and run `*-commit`.
 
 ---
 
@@ -83,8 +92,28 @@ python ".agents/skills/aiko-novel-pipeline/scripts/aiko_bridge.py" review-prepar
 python ".agents/skills/aiko-novel-pipeline/scripts/aiko_bridge.py" review-commit --project "<Tên truyện>" --bundle "<scratch>/rev_1" --in "<scratch>/rev_1/result.json"
 ```
 
+### 7. Surgical Direct Edits (`translated/*.md` & `glossary.txt`)
+Use this fast path instead of full-chapter `polish-*` when fixing targeted `review.json` issues, tweaking specific lines, updating pronouns/terms across chapters, or adding/updating a few `Raw = Dịch` entries in `glossary.txt`:
+```powershell
+# 1. Create safety snapshots in translated/.edit-backup/ (and/or glossary.txt.bak)
+python ".agents/skills/aiko-novel-pipeline/scripts/aiko_bridge.py" edit-backup --project "<Tên truyện>" --chapter "v1_c1_s1.md" "v1_c2_s1.md" --glossary
+# Or backup all existing translated chapters at once before a cross-chapter search-and-edit:
+python ".agents/skills/aiko-novel-pipeline/scripts/aiko_bridge.py" edit-backup --project "<Tên truyện>" --all --glossary
+
+# 2. Inspect raw/<chapter>.md + characters.md / pronouns.json, then apply surgical `edit_file` edits
+#    directly to `truyen/<Tên truyện>/translated/<chapter>.md` and/or `glossary.txt`.
+
+# 3. Verify structure, image tags, placeholder safety, foreign chars, and glossary format:
+python ".agents/skills/aiko-novel-pipeline/scripts/aiko_bridge.py" edit-verify --project "<Tên truyện>"
+# Or push the verified diff into Web UI (.polish-review) for red/green visual review before saving:
+python ".agents/skills/aiko-novel-pipeline/scripts/aiko_bridge.py" edit-verify --project "<Tên truyện>" --pending
+
+# 4. Rollback any chapter(s) or glossary.txt from the edit-backup snapshots if needed:
+python ".agents/skills/aiko-novel-pipeline/scripts/aiko_bridge.py" edit-rollback --project "<Tên truyện>" --all --glossary
+```
+
 ---
 
 ## Scaling Up to Hundreds of Chapters
 
-Whenever the user asks to process a large batch (e.g. >20 chapters of Glossary, Review, or multi-chapter Translation), read **[parallel_workflows.md](./references/parallel_workflows.md)** first for exact parallel subagent fan-out, harmonization, and R19 handling procedures.
+Whenever the user asks to process a large batch (e.g. >20 chapters of Glossary, Review, multi-chapter Translation, or cross-chapter Surgical Edits), read **[parallel_workflows.md](./references/parallel_workflows.md)** first for exact parallel subagent fan-out, harmonization, and R19 handling procedures.
