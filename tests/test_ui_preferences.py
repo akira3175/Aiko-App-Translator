@@ -130,9 +130,10 @@ class UiPreferencesTests(unittest.TestCase):
         refinement_css = (web / "ui-refinement.css").read_text(encoding="utf-8")
         compact_css = (web / "sidebar-compact.css").read_text(encoding="utf-8")
         self.assertIn(
-            ".sidebar nav .nav-item,\n.sidebar-fixed-navigation .nav-item {\n  min-height: 44px;\n}",
+            ".sidebar nav .nav-item,\n.sidebar-fixed-navigation .nav-item {\n  min-height: 38px;\n}",
             refinement_css,
         )
+        self.assertIn("min-height: 44px;", refinement_css)
         self.assertIn("min-height: 36px", compact_css)
 
     def test_standard_themes_are_available(self):
@@ -165,8 +166,8 @@ class UiPreferencesTests(unittest.TestCase):
         logo = web / "assets" / "anime" / "aiko-portrait-logo-v2.png"
         cursor = web / "assets" / "anime" / "aiko-quill-cursor-48.png"
         chapter_arrow = web / "assets" / "anime" / "aiko-chapter-chevron-v1.svg"
-        review_loading = web / "assets" / "anime" / "aiko-reading-loading-v2.webp"
-        review_loading_still = web / "assets" / "anime" / "aiko-reading-loading-still-v2.webp"
+        review_loading = web / "assets" / "anime" / "aiko-reading-loading-v3.webp"
+        review_loading_still = web / "assets" / "anime" / "aiko-reading-loading-still-v3.webp"
         nav_icons = [
             "workspace", "chapters", "pipeline", "ai-log", "terminology",
             "characters", "pronouns", "r19", "hako-edit", "sharing", "help",
@@ -189,8 +190,8 @@ class UiPreferencesTests(unittest.TestCase):
         self.assertTrue(chapter_arrow.is_file())
         self.assertTrue(review_loading.is_file())
         self.assertTrue(review_loading_still.is_file())
-        self.assertIn("/assets/anime/aiko-reading-loading-v2.webp", themes)
-        self.assertIn("/assets/anime/aiko-reading-loading-still-v2.webp", themes)
+        self.assertIn("/assets/anime/aiko-reading-loading-v3.webp", themes)
+        self.assertIn("/assets/anime/aiko-reading-loading-still-v3.webp", themes)
         self.assertNotIn("aiko-wand-circle", themes)
         project_memory = (web / "features" / "project-memory.js").read_text(encoding="utf-8")
         self.assertIn("firstElementChild?.classList.contains('review-loading')", project_memory)

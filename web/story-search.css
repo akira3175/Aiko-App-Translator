@@ -1,5 +1,5 @@
 #storySearchPanel[hidden]{display:none}
-#storySearchPanel{position:fixed;right:0;top:76px;bottom:0;width:340px;z-index:25;padding:18px;background:var(--surface);color:var(--ink);border-left:1px solid var(--line);display:flex;flex-direction:column;gap:12px;box-shadow:-6px 4px 20px #0002}
+#storySearchPanel{position:fixed;right:0;top:var(--topbar-height,60px);bottom:0;width:340px;z-index:25;padding:18px;background:var(--surface);color:var(--ink);border-left:1px solid var(--line);display:flex;flex-direction:column;gap:12px;box-shadow:-6px 4px 20px #0002}
 #storySearchPanel header{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #storySearchPanel h2{font-size:17px;margin:0}
 #closeStorySearch{background:transparent;color:var(--ink);border:0;font-size:24px;min-width:36px;min-height:36px;cursor:pointer}

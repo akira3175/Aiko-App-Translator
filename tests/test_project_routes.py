@@ -224,6 +224,101 @@ class ProjectRouteTests(unittest.TestCase):
             self.assertEqual(409, handler.responses[-1][0])
             self.assertIsNotNone(load_review(target))
 
+    def test_post_chapter_saves_formatted_raw_with_backup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            project = root / "Demo"
+            raw_dir = project / "raw"
+            translated_dir = project / "translated"
+            raw_dir.mkdir(parents=True)
+            translated_dir.mkdir()
+            raw_target = raw_dir / "v1_c1_s1.md"
+            raw_target.write_text("# 旧标题\n\n旧内容\n", encoding="utf-8")
+            (translated_dir / "v1_c1_s1.md").write_text(
+                "# Tiêu đề cũ\n\nNội dung bản dịch đã dài hơn 10 byte\n",
+                encoding="utf-8",
+            )
+            (project / "image").mkdir()
+            (project / "image" / "pic.png").write_bytes(b"png")
+
+            routes = self._routes(
+                root,
+                project_folders=lambda _project: (raw_dir, translated_dir),
+                safe_project=lambda name: root / name,
+                chapter_images=lambda _project, text: (
+                    [{"id": "pic", "url": "/api/image/pic.png?project=Demo"}]
+                    if "pic.png" in text
+                    else []
+                ),
+            )
+            handler = _Handler(
+                {
+                    "raw": "\ufeff\u3000#   新标题\n\u3000\u200b第一段![img](../image/pic.png)第二段\n\n\n"
+                }
+            )
+
+            handled = routes.handle_post(
+                handler, "/api/chapter/v1_c1_s1.md", {"project": ["Demo"]}
+            )
+
+            self.assertTrue(handled)
+            status, payload = handler.responses[-1]
+            self.assertEqual(200, status, payload)
+            expected = "# 新标题\n\n第一段\n\n![img](../image/pic.png)\n\n第二段\n"
+            self.assertEqual(expected, payload["raw"])
+            self.assertEqual(expected, raw_target.read_text(encoding="utf-8"))
+            self.assertEqual(
+                "# 旧标题\n\n旧内容\n",
+                raw_target.with_name("v1_c1_s1.md.bak").read_text(encoding="utf-8"),
+            )
+            self.assertEqual(True, payload["has_translation"])
+            self.assertEqual(1, len(payload["images"]))
+            self.assertGreater(payload["words"], 0)
+
+    def test_post_chapter_raw_rejects_empty_missing_and_active_job(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            project = root / "Demo"
+            raw_dir = project / "raw"
+            translated_dir = project / "translated"
+            raw_dir.mkdir(parents=True)
+            translated_dir.mkdir()
+            (raw_dir / "v1_c1_s1.md").write_text("# Old\n\nBody\n", encoding="utf-8")
+
+            routes = self._routes(
+                root,
+                project_folders=lambda _project: (raw_dir, translated_dir),
+                safe_project=lambda name: root / name,
+            )
+
+            empty_handler = _Handler({"raw": "   \u3000\u200b\n\n"})
+            routes.handle_post(
+                empty_handler, "/api/chapter/v1_c1_s1.md", {"project": ["Demo"]}
+            )
+            self.assertEqual(400, empty_handler.responses[-1][0])
+
+            missing_handler = _Handler({"raw": "# Test\n\nBody"})
+            routes.handle_post(
+                missing_handler, "/api/chapter/v1_c99_s1.md", {"project": ["Demo"]}
+            )
+            self.assertEqual(400, missing_handler.responses[-1][0])
+
+            busy_routes = self._routes(
+                root,
+                project_folders=lambda _project: (raw_dir, translated_dir),
+                safe_project=lambda name: root / name,
+                active_project_job=lambda name: "pipeline" if name == "Demo" else None,
+            )
+            busy_handler = _Handler({"raw": "# New\n\nBody"})
+            busy_routes.handle_post(
+                busy_handler, "/api/chapter/v1_c1_s1.md", {"project": ["Demo"]}
+            )
+            self.assertEqual(409, busy_handler.responses[-1][0])
+            self.assertEqual(
+                "# Old\n\nBody\n",
+                (raw_dir / "v1_c1_s1.md").read_text(encoding="utf-8"),
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

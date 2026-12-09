@@ -26,6 +26,7 @@ export function createStorySearchFeature({api,escapeHtml,state,saveChapter,openC
     controller=new AbortController();const signal=controller.signal;
     $('#storySearchStatus').textContent='Đang tìm…';
     try{
+      if(state.sourceDirty)throw new Error('Bản gốc đang có thay đổi chưa lưu. Hãy bấm Lưu gốc hoặc Hủy trước.');
       if(state.dirty)await saveChapter();
       if(run!==revision||project!==state.project)return;
       if(state.dirty)throw new Error('Chưa lưu được chương đang sửa. Hãy lưu lại rồi tìm kiếm.');

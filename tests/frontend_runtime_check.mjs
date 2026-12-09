@@ -66,7 +66,7 @@ const editor={
   getViewport(){return {from:0,to:1};},scrollIntoView(){},hasFocus(){return false;},
   getCursor(){return {line:0,ch:0};},setSelection(){},getSelection(){return '';},
   getRange(){return '';},indexFromPos(){return 0;},setCursor(){},
-  replaceSelection(){},focus(){},
+  replaceSelection(){},focus(){},setOption(){},getOption(){return true;},
 };
 globalThis.CodeMirror={fromTextArea(){return Object.create(editor);}};
 globalThis.fetch=async()=>({

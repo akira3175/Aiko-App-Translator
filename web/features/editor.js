@@ -1,9 +1,9 @@
 const $=selector=>document.querySelector(selector);
 const $$=selector=>[...document.querySelectorAll(selector)];
 
-export function createEditorFeature({api,escapeHtml,positionPopover,saveChapter,state,toast}) {
+export function createEditorFeature({api,escapeHtml,positionPopover,saveChapter,saveSourceChapter,state,toast}) {
   const views={};
-  const runtime={syncing:false,pendingTargetEdit:null};
+  const runtime={syncing:false,pendingTargetEdit:null,pendingSourceEdit:null,sourceSnapshot:''};
   const punctuationStyles=[
     ['single-straight', "' '", "'", "'"],
     ['single-curly', '‘ ’', '‘', '’'],
@@ -35,6 +35,17 @@ export function createEditorFeature({api,escapeHtml,positionPopover,saveChapter,
     views.target=CodeMirror.fromTextArea($('#targetEditor'),{mode:'markdown',lineNumbers:true,lineWrapping:true,viewportMargin:20,extraKeys:{'Ctrl-B':()=>applyFormat('bold'),'Cmd-B':()=>applyFormat('bold'),'Ctrl-I':()=>applyFormat('italic'),'Cmd-I':()=>applyFormat('italic')}});
     highlightSelectedText(views.source);
     highlightSelectedText(views.target);
+    views.source.on('change',view=>{
+      $('#sourceEditor').value=view.getValue();
+      if(!runtime.syncing&&state.sourceEditing){
+        markSourceChanged();
+        requestAnimationFrame(()=>{
+          const cursor=view.getCursor();
+          const height=view.getScrollInfo?.().clientHeight||0;
+          if(height)view.scrollIntoView(cursor,Math.max(80,Math.min(160,height*.25)));
+        });
+      }
+    });
     views.target.on('change',view=>{
       $('#targetEditor').value=view.getValue();
       if(!runtime.syncing){
@@ -47,17 +58,20 @@ export function createEditorFeature({api,escapeHtml,positionPopover,saveChapter,
       }
     });
     views.source.getWrapperElement().addEventListener('mouseup',translateRawSelection);
+    updateSourceEditUi();
   }
   
   function editorValue(kind) { return views[kind]?.getValue() ?? $(`#${kind}Editor`).value; }
   function setEditorValue(kind,value) {
+    const next=value||'';
     const view=views[kind];
     runtime.syncing=true;
     if(view){
-      view.setValue(value||'');
+      view.setValue(next);
       view.clearHistory();
     }
-    $(`#${kind}Editor`).value=value||'';
+    $(`#${kind}Editor`).value=next;
+    if(kind==='source'&&!state.sourceEditing)runtime.sourceSnapshot=next;
     runtime.syncing=false;
   }
   
@@ -158,21 +172,23 @@ export function createEditorFeature({api,escapeHtml,positionPopover,saveChapter,
     }).join('');
   }
   
-  function editTargetPreviewLine(event) {
+  function editPreviewLine(kind,event) {
+    if(kind==='source'&&!state.sourceEditing)return;
     const previewLine=event.target.closest('[data-source-line]');
     if(!previewLine)return;
     event.preventDefault();
-    const lineIndex=Number(previewLine.dataset.sourceLine), editor=views.target;
-    const lines=editorValue('target').split('\n');
+    const lineIndex=Number(previewLine.dataset.sourceLine);
+    const lines=editorValue(kind).split('\n');
     if(!Number.isInteger(lineIndex)||lineIndex<0||lineIndex>=lines.length)return;
-    const previewRect=$('#targetPreview').getBoundingClientRect();
+    const previewRect=$(`#${kind}Preview`).getBoundingClientRect();
     const clickedOffset=Math.max(60,Math.min(previewRect.height-60,event.clientY-previewRect.top));
-    runtime.pendingTargetEdit={line:lineIndex,offset:clickedOffset,attempt:0};
-    setEditorMode('target-text');
+    runtime[kind==='source'?'pendingSourceEdit':'pendingTargetEdit']={line:lineIndex,offset:clickedOffset,attempt:0};
+    setEditorMode(`${kind}-text`);
   }
 
-  function restorePendingTargetEdit() {
-    const pending=runtime.pendingTargetEdit, editor=views.target;
+  function restorePendingEdit(kind) {
+    const key=kind==='source'?'pendingSourceEdit':'pendingTargetEdit';
+    const pending=runtime[key], editor=views[kind];
     if(!pending||!editor)return;
     editor.refresh();
     const cursor={line:pending.line,ch:0};
@@ -181,16 +197,18 @@ export function createEditorFeature({api,escapeHtml,positionPopover,saveChapter,
       editor.focus();
       editor.getWrapperElement?.().scrollIntoView({block:'nearest'});
     }
-    const scroller=editor.getScrollerElement();
-    const coordinates=editor.charCoords(cursor,'local');
-    scroller.scrollTop=Math.max(0,coordinates.top-pending.offset);
+    const scroller=editor.getScrollerElement?.();
+    if(scroller&&editor.charCoords){
+      const coordinates=editor.charCoords(cursor,'local');
+      scroller.scrollTop=Math.max(0,coordinates.top-pending.offset);
+    }
     pending.attempt++;
     if(pending.attempt>=5){
-      runtime.pendingTargetEdit=null;
+      runtime[key]=null;
       return;
     }
     const delays=[0,40,100,220];
-    setTimeout(restorePendingTargetEdit,delays[pending.attempt-1]||220);
+    setTimeout(()=>restorePendingEdit(kind),delays[pending.attempt-1]||220);
   }
   
   function setEditorMode(mode) {
@@ -199,10 +217,11 @@ export function createEditorFeature({api,escapeHtml,positionPopover,saveChapter,
     const editor=$(source?'#sourceEditorShell':'#targetEditorShell'), output=$(source?'#sourcePreview':'#targetPreview');
     if(preview)renderMarkdownEditors();
     editor.classList.toggle('editor-hidden',preview); output.classList.toggle('editor-hidden',!preview);
-    $$(`[data-editor-mode^="${source?'source':'target'}-"]`).forEach(x=>x.classList.toggle('active',x.dataset.editorMode===mode));
+    $$(`[data-editor-mode^="${source?'source':'target'}-"]`).forEach(x=>{const active=x.dataset.editorMode===mode;x.classList.toggle('active',active);x.setAttribute('aria-pressed',String(active));});
     if(!preview)requestAnimationFrame(()=>{
-      updateLineNumbers(source?'source':'target');
-      if(!source)restorePendingTargetEdit();
+      const kind=source?'source':'target';
+      updateLineNumbers(kind);
+      restorePendingEdit(kind);
     });
   }
   
@@ -211,12 +230,11 @@ export function createEditorFeature({api,escapeHtml,positionPopover,saveChapter,
   }
   
   function openFind(kind,replace=false) {
-    if(kind==='source')setEditorMode('source-text');
-    else setEditorMode('target-text');
+    setEditorMode(`${kind}-text`);
     $(`#${kind}FindBar`).classList.add('open');
     const input=$(`#${kind}Find`);
     input.focus(); input.select();
-    if(replace&&kind==='target')$('#targetReplace').focus();
+    if(replace&&(kind==='target'||state.sourceEditing))$(`#${kind}Replace`)?.focus?.();
   }
   
   function findPattern(kind) {
@@ -270,6 +288,93 @@ export function createEditorFeature({api,escapeHtml,positionPopover,saveChapter,
     editor.focus(); editor.scrollIntoView(editor.posFromIndex(start),90); updateFindCount(kind);
   }
   
+  function updateSourceEditUi() {
+    const editing=Boolean(state.sourceEditing);
+    const saving=Boolean(state.sourceSaving);
+    $('.source-panel')?.classList?.toggle('is-editing-source',editing);
+    const toggle=$('#toggleSourceEdit');
+    if(toggle){
+      toggle.hidden=editing;
+      toggle.disabled=saving;
+      toggle.setAttribute('aria-pressed',String(editing));
+    }
+    const cancel=$('#cancelSourceEdit');
+    if(cancel){
+      cancel.hidden=!editing;
+      cancel.disabled=saving;
+    }
+    const save=$('#saveSourceButton');
+    if(save){
+      save.hidden=!editing;
+      save.disabled=!editing||saving;
+      save.textContent=saving?'Đang lưu…':'Lưu gốc';
+    }
+    $('#sourceFindBar')?.classList?.toggle('replace-bar',editing);
+    const replaceRow=$('#sourceReplaceRow');
+    if(replaceRow)replaceRow.hidden=!editing;
+  }
+
+  function unlockSource() {
+    if(!state.current)return toast('Hãy chọn một chương trước');
+    if(state.sourceSaving)return;
+    runtime.sourceSnapshot=editorValue('source');
+    state.sourceEditing=true;
+    state.sourceDirty=false;
+    views.source?.setOption?.('readOnly',false);
+    const input=$('#sourceEditor');
+    if(input)input.readOnly=false;
+    closeSelectionTranslation();
+    setEditorMode('source-text');
+    updateSourceEditUi();
+    views.source?.focus?.();
+  }
+
+  function lockSource() {
+    state.sourceEditing=false;
+    state.sourceDirty=false;
+    state.sourceSaving=false;
+    views.source?.setOption?.('readOnly',true);
+    const input=$('#sourceEditor');
+    if(input)input.readOnly=true;
+    runtime.sourceSnapshot=editorValue('source');
+    updateSourceEditUi();
+  }
+
+  function discardSourceChanges() {
+    const snapshot=runtime.sourceSnapshot;
+    state.sourceEditing=false;
+    state.sourceDirty=false;
+    state.sourceSaving=false;
+    views.source?.setOption?.('readOnly',true);
+    const input=$('#sourceEditor');
+    if(input)input.readOnly=true;
+    if(editorValue('source')!==snapshot)setEditorValue('source',snapshot);
+    updateCounts(); updateLineNumbers('source'); renderMarkdownEditors(); refreshFind('source');
+    updateSourceEditUi();
+  }
+
+  function cancelSourceEdit() {
+    if(!state.sourceEditing||state.sourceSaving)return;
+    if(state.sourceDirty&&!confirm('Bỏ các thay đổi chưa lưu ở bản gốc?'))return;
+    const hadChanges=state.sourceDirty;
+    discardSourceChanges();
+    if(hadChanges)toast('Đã khôi phục bản gốc chưa lưu');
+  }
+
+  function confirmDiscardSource(message='Bản gốc đang có thay đổi chưa lưu. Bạn có muốn bỏ thay đổi để tiếp tục không?') {
+    if(!state.sourceEditing)return true;
+    if(state.sourceSaving){toast('Đang lưu bản gốc; hãy chờ hoàn tất.');return false;}
+    if(!state.sourceDirty){lockSource();return true;}
+    if(!confirm(message))return false;
+    discardSourceChanges();
+    return true;
+  }
+
+  function markSourceChanged() {
+    state.sourceDirty=editorValue('source')!==runtime.sourceSnapshot;
+    updateCounts(); updateLineNumbers('source'); renderMarkdownEditors(); refreshFind('source'); updateSourceEditUi();
+  }
+
   function markTargetChanged() {
     if(state.polishReview){updateCounts();refreshFind('target');return;}
     state.dirty=true; updateCounts(); updateLineNumbers('target'); renderMarkdownEditors(); refreshFind('target'); setSaveState('Chưa lưu');
@@ -285,22 +390,23 @@ export function createEditorFeature({api,escapeHtml,positionPopover,saveChapter,
     });
   }
   
-  function replaceCurrent(all=false) {
-    const editor=views.target, query=$('#targetFind').value, replacement=$('#targetReplace').value;
-    if(!query)return;
-    refreshFind('target');
-    if(findState.target.error)return toast('Regex không hợp lệ');
+  function replaceCurrent(kind='target',all=false) {
+    if(kind==='source'&&!state.sourceEditing)return;
+    const editor=views[kind], query=$(`#${kind}Find`).value, replacement=$(`#${kind}Replace`)?.value??'';
+    if(!query||!editor)return;
+    refreshFind(kind);
+    if(findState[kind].error)return toast('Regex không hợp lệ');
     if(all){
-      const matches=[...findState.target.matches];
+      const matches=[...findState[kind].matches];
       if(!matches.length)return;
       editor.operation(()=>[...matches].reverse().forEach(match=>editor.replaceRange(expandFindReplacement(replacement,match),editor.posFromIndex(match.index),editor.posFromIndex(match.index+match.length))));
       toast(`Đã thay ${matches.length} kết quả`); return;
     }
-    const current=findState.target;
+    const current=findState[kind];
     if(!current.matches.length)return;
     const match=current.matches[Math.max(current.index,0)], start=match.index;
     editor.replaceRange(expandFindReplacement(replacement,match),editor.posFromIndex(start),editor.posFromIndex(start+match.length));
-    selectFind('target',0);
+    selectFind(kind,0);
   }
   
   function applyFormat(type) {
@@ -409,6 +515,7 @@ export function createEditorFeature({api,escapeHtml,positionPopover,saveChapter,
   
   async function translateRawSelection(event) {
     const fromEditor=event.currentTarget===views.source?.getWrapperElement();
+    if(fromEditor&&state.sourceEditing){closeSelectionTranslation();return;}
     const text=(fromEditor?views.source.getSelection():String(getSelection()||'')).trim();
     if(!text)return closeSelectionTranslation();
     const popup=$('#selectionTranslation'), output=$('#selectionTranslationText'), requestId=++selectionTranslationRequest;
@@ -430,7 +537,7 @@ export function createEditorFeature({api,escapeHtml,positionPopover,saveChapter,
   
   function setWorkspaceMode(mode,remember=true){
     if(!['split','source','target'].includes(mode))mode='split';
-    $$('[data-mode]').forEach(button=>button.classList.toggle('active',button.dataset.mode===mode));
+    $$('[data-mode]').forEach(button=>{const active=button.dataset.mode===mode;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});
     $('#editorGrid').className='editor-grid '+(mode==='split'?'':mode);
     if(remember&&window.matchMedia('(max-width:560px)').matches)localStorage.setItem('mobileWorkspaceMode',mode);
     requestAnimationFrame(()=>{
@@ -454,19 +561,23 @@ export function createEditorFeature({api,escapeHtml,positionPopover,saveChapter,
     $('#copyTargetPreview').onclick=copyTargetPreview;
     $('#punctuationToggle').onclick=event=>{event.stopPropagation();const popover=$('#punctuationPopover'),opening=!popover.classList.contains('open');popover.classList.toggle('open',opening);$('#punctuationToggle').setAttribute('aria-expanded',String(opening));if(opening)$('#punctuationFrom').focus();};
     $('#convertPunctuation').onclick=convertPunctuation;
-    $('#targetPreview').ondblclick=editTargetPreviewLine;
+    $('#sourcePreview').ondblclick=event=>editPreviewLine('source',event);
+    $('#targetPreview').ondblclick=event=>editPreviewLine('target',event);
     $('#sourcePreview').addEventListener('mouseup',translateRawSelection);
     $('#closeSelectionTranslation').onclick=closeSelectionTranslation;
+    if($('#toggleSourceEdit'))$('#toggleSourceEdit').onclick=unlockSource;
+    if($('#cancelSourceEdit'))$('#cancelSourceEdit').onclick=cancelSourceEdit;
+    if($('#saveSourceButton'))$('#saveSourceButton').onclick=()=>saveSourceChapter?.();
     ['source','target'].forEach(kind=>{
       $('#'+kind+'Find').addEventListener('input',()=>{findState[kind].index=-1;refreshFind(kind);});
       $('#'+kind+'Find').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();selectFind(kind,event.shiftKey?-1:1);}if(event.key==='Escape')$('#'+kind+'FindBar').classList.remove('open');});
+      $('#'+kind+'Replace')?.addEventListener?.('keydown',event=>{if(event.key==='Enter'){event.preventDefault();replaceCurrent(kind,false);}if(event.key==='Escape')$('#'+kind+'FindBar').classList.remove('open');});
     });
-    $('#targetReplace').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();replaceCurrent(false);}if(event.key==='Escape')$('#targetFindBar').classList.remove('open');});
     $$('[data-find-panel]').forEach(button=>button.onclick=()=>openFind(button.dataset.findPanel));
     $$('[data-find-option]').forEach(button=>button.onclick=()=>{const kind=button.dataset.findEditor,option=button.dataset.findOption,current=findState[kind];current[option]=!current[option];current.index=-1;button.classList.toggle('active',current[option]);button.setAttribute('aria-pressed',String(current[option]));refreshFind(kind);});
-    $$('[data-find-action]').forEach(button=>button.onclick=()=>{const kind=button.dataset.findEditor,action=button.dataset.findAction;if(action==='next')selectFind(kind,1);if(action==='previous')selectFind(kind,-1);if(action==='close')$('#'+kind+'FindBar').classList.remove('open');if(action==='replace')replaceCurrent(false);if(action==='replace-all')replaceCurrent(true);});
+    $$('[data-find-action]').forEach(button=>button.onclick=()=>{const kind=button.dataset.findEditor,action=button.dataset.findAction;if(action==='next')selectFind(kind,1);if(action==='previous')selectFind(kind,-1);if(action==='close')$('#'+kind+'FindBar').classList.remove('open');if(action==='replace')replaceCurrent(kind,false);if(action==='replace-all')replaceCurrent(kind,true);});
     document.addEventListener('click',event=>{if(event.target.closest('#punctuationPopover'))return;$('#punctuationPopover').classList.remove('open');$('#punctuationToggle').setAttribute('aria-expanded','false');});
-    $('#focusButton').onclick=()=>{document.body.classList.toggle('focus');$('#focusButton').textContent=document.body.classList.contains('focus')?'Thoát tập trung':'Tập trung';requestAnimationFrame(()=>{updateLineNumbers('source');updateLineNumbers('target');});};
+    $('#focusButton').onclick=()=>{const active=document.body.classList.toggle('focus');$('#focusButton').textContent=active?'Thoát tập trung':'Tập trung';$('#focusButton').setAttribute('aria-pressed',String(active));requestAnimationFrame(()=>{updateLineNumbers('source');updateLineNumbers('target');});};
     $$('[data-mode]').forEach(button=>button.onclick=()=>setWorkspaceMode(button.dataset.mode));
     $$('[data-editor-mode]').forEach(button=>button.onclick=()=>setEditorMode(button.dataset.editorMode));
     $$('[data-format]').forEach(button=>{
@@ -479,10 +590,13 @@ export function createEditorFeature({api,escapeHtml,positionPopover,saveChapter,
     const typing=event.target instanceof HTMLElement&&(event.target.matches('input,textarea,select')||event.target.isContentEditable);
     if(!(event.ctrlKey||event.metaKey))return false;
     const key=event.key.toLowerCase();
+    if(key==='s'&&state.sourceEditing&&(views.source?.hasFocus?.()||event.target?.closest?.('.source-panel'))){
+      event.preventDefault();saveSourceChapter?.();return true;
+    }
     if(!['f','h'].includes(key))return false;
-    const kind=views.source?.hasFocus()?'source':'target';
+    const kind=(views.source?.hasFocus?.()||event.target?.closest?.('.source-panel'))?'source':'target';
     event.preventDefault();openFind(kind,key==='h');return true;
   }
 
-  return {bind,closeSelectionTranslation,handleShortcut,init,markdownToHtml,refreshEditors,refreshFind,renderMarkdownEditors,runtime,setEditorMode,setEditorValue,setSaveState,setWorkspaceMode,updateCounts,updateLineNumbers,value:editorValue,views};
+  return {bind,cancelSourceEdit,closeSelectionTranslation,confirmDiscardSource,discardSourceChanges,handleShortcut,init,lockSource,markdownToHtml,refreshEditors,refreshFind,renderMarkdownEditors,runtime,setEditorMode,setEditorValue,setSaveState,setWorkspaceMode,unlockSource,updateCounts,updateLineNumbers,updateSourceEditUi,value:editorValue,views};
 }

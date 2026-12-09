@@ -57,8 +57,7 @@ html[data-theme] .help-section code{color:var(--accent)}
 html[data-theme] .official-notice{border-color:var(--line)}
 html[data-theme] .official-notice strong,html[data-theme] .official-notice a:hover{color:var(--accent)}
 html[data-theme] .official-notice span,html[data-theme] .official-notice a{color:var(--sidebar-muted)}
-html[data-theme] .primary{box-shadow:0 7px 22px color-mix(in srgb,var(--accent) 16%,transparent)}
-html[data-theme] .primary{color:var(--accent-ink)}
+html[data-theme] .primary{color:var(--accent-ink);box-shadow:none}
 html[data-theme="synthwave-84"] .eyebrow,html[data-theme="synthwave-84"] .nav-icon{text-shadow:0 0 12px color-mix(in srgb,var(--accent) 65%,transparent)}
 html[data-theme="aiko-anime"] .brand-mark{background:#f7f9ff;outline:1px solid color-mix(in srgb,var(--anime-gold) 55%,transparent)}
 html[data-theme="aiko-anime"] .editor-panel,html[data-theme="aiko-anime"] .character-editor-shell{background:var(--editor-panel)}
@@ -67,8 +66,8 @@ html[data-theme="aiko-anime"] .brand:hover .brand-mark{transform:translateY(-1px
 html[data-theme="aiko-anime"] .brand strong{position:relative;width:max-content;max-width:100%;background:linear-gradient(105deg,#f7f9ff 8%,#bdefff 34%,#6edcff 52%,#d9f5ff 70%,#f7f9ff 92%);background-size:240% 100%;background-position:100% 0;background-clip:text;-webkit-background-clip:text;color:transparent;-webkit-text-fill-color:transparent;animation:aiko-brand-shimmer 10s ease-in-out infinite}
 html[data-theme="aiko-anime"] .brand strong::after{content:"✦";position:absolute;right:-13px;top:-8px;color:var(--anime-gold);font-size:9px;line-height:1;-webkit-text-fill-color:var(--anime-gold);opacity:0;animation:aiko-brand-star 10s ease-in-out infinite;pointer-events:none}
 html[data-theme="aiko-anime"] .pipeline-card .number{border:1px solid color-mix(in srgb,var(--anime-gold) 42%,var(--line))}
-html[data-anime-illustrations="on"] .chapter-nav,html[data-anime-illustrations="on"] .chapter-nav:hover{width:118px;height:48px;padding:0;display:inline-grid;place-items:center;border-color:transparent;background:transparent;box-shadow:none;font-size:0;overflow:hidden}
-html[data-anime-illustrations="on"] .chapter-nav::before{content:"";display:block;width:28px;height:32px;background:url("/assets/anime/aiko-chapter-chevron-v1.svg") center/contain no-repeat;transition:transform .16s ease}
+html[data-anime-illustrations="on"] .chapter-nav,html[data-anime-illustrations="on"] .chapter-nav:hover{width:38px;height:38px;padding:0;display:inline-grid;place-items:center;border-color:var(--line);background:var(--surface);box-shadow:none;font-size:0;overflow:hidden}
+html[data-anime-illustrations="on"] .chapter-nav::before{content:"";display:block;width:20px;height:22px;background:url("/assets/anime/aiko-chapter-chevron-v1.svg") center/contain no-repeat;transition:transform .16s ease}
 html[data-anime-illustrations="on"] #nextChapter::before{transform:scaleX(-1)}
 html[data-anime-illustrations="on"] .chapter-nav:not(:disabled):hover::before{transform:translateX(-2px)}
 html[data-anime-illustrations="on"] #nextChapter:not(:disabled):hover::before{transform:scaleX(-1) translateX(-2px)}
@@ -145,29 +144,29 @@ html[data-anime-illustrations="on"] .feature-row-icon[data-feature-icon]{width:3
 .anime-illustration-setting{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:16px 2px;border-bottom:1px solid var(--line)}
 .anime-illustration-setting strong,.anime-illustration-setting small{display:block}.anime-illustration-setting small{max-width:520px;margin-top:5px;color:var(--muted)}
 html[data-brush-cursor="on"] :is(textarea,.CodeMirror-lines,.markdown-preview,[contenteditable="true"]){cursor:url("/assets/anime/aiko-quill-cursor-48.png") 6 44,text}
-html[data-anime-illustrations="on"] :is(.character-empty,.pronoun-empty,.empty-review,.ai-log-empty)::before{content:"";display:block;justify-self:center;width:min(210px,65vw);height:174px;margin-bottom:4px;background:url("/assets/anime/aiko-blue-mascot.png") center/contain no-repeat;pointer-events:none}
-html[data-anime-illustrations="on"] :is(.empty-review,.ai-log-empty)::before{width:150px;height:124px}
+html[data-anime-illustrations="on"] :is(.character-empty,.pronoun-empty,.empty-review,.ai-log-empty)::before{content:"";display:block;justify-self:center;width:min(196px,60vw);height:196px;margin-bottom:4px;background:url("/assets/anime/aiko-blue-mascot.png") center/contain no-repeat;pointer-events:none}
+html[data-anime-illustrations="on"] :is(.empty-review,.ai-log-empty)::before{width:144px;height:144px}
 html[data-anime-illustrations="on"] .review-loading{position:relative;isolation:isolate;min-height:320px;place-content:center;place-items:center;overflow:hidden}
 html[data-anime-illustrations="on"] .review-loading :is(span,i){display:none}
-html[data-anime-illustrations="on"] .review-loading::before{content:"";display:block;width:min(360px,66vw);max-width:100%;aspect-ratio:16/9;border-radius:12px;background:url("/assets/anime/aiko-reading-loading-v2.webp") center/contain no-repeat;pointer-events:none}
+html[data-anime-illustrations="on"] .review-loading::before{content:"";display:block;width:min(360px,66vw);max-width:100%;aspect-ratio:16/9;border-radius:12px;background:url("/assets/anime/aiko-reading-loading-v3.webp") center/contain no-repeat;pointer-events:none}
 @media(max-width:700px){.theme-options{grid-template-columns:1fr 1fr}}
 @media(max-width:440px){.theme-options,.theme-options.collapsed{grid-template-columns:1fr}}
 @media(pointer:coarse){html[data-brush-cursor="on"] :is(textarea,.CodeMirror-lines,.markdown-preview,[contenteditable="true"]){cursor:text}}
-@media(prefers-reduced-motion:reduce){html[data-theme="aiko-anime"] .brand strong,html[data-theme="aiko-anime"] .brand strong::after,html[data-anime-illustrations="on"] .review-loading::before{animation:none}html[data-anime-illustrations="on"] .review-loading::before{background-image:url("/assets/anime/aiko-reading-loading-still-v2.webp")}html[data-theme="aiko-anime"] .brand:hover .brand-mark{transform:none}}
+@media(prefers-reduced-motion:reduce){html[data-theme="aiko-anime"] .brand strong,html[data-theme="aiko-anime"] .brand strong::after,html[data-anime-illustrations="on"] .review-loading::before{animation:none}html[data-anime-illustrations="on"] .review-loading::before{background-image:url("/assets/anime/aiko-reading-loading-still-v3.webp")}html[data-theme="aiko-anime"] .brand:hover .brand-mark{transform:none}}
 
 /* Give small anime silhouettes a readable edge without changing their palette. */
 html[data-anime-illustrations="on"] :is(.nav-icon,.feature-row-icon[data-feature-icon]){text-shadow:none}
 html[data-anime-illustrations="on"]:not([data-theme="quiet-light"]):not([data-theme="mikan-breeze"]):not([data-theme="sfacg-boluobao"]):not([data-theme="cinnamoroll-sky"]):not([data-theme="sakura-latte"]):not([data-theme="schale-daylight"]):not([data-theme="sakuga-paper"]) :is(.nav-item[data-view],.nav-item[data-feature-action="ai-log"])>.nav-icon,
 html[data-anime-illustrations="on"]:not([data-theme="quiet-light"]):not([data-theme="mikan-breeze"]):not([data-theme="sfacg-boluobao"]):not([data-theme="cinnamoroll-sky"]):not([data-theme="sakura-latte"]):not([data-theme="schale-daylight"]):not([data-theme="sakuga-paper"]) .feature-row-icon[data-feature-icon]{filter:brightness(1.12) drop-shadow(0 1px 0 rgba(210,232,250,.45))}
 html[data-anime-illustrations="on"]:is([data-theme="quiet-light"],[data-theme="mikan-breeze"],[data-theme="sfacg-boluobao"],[data-theme="cinnamoroll-sky"],[data-theme="sakura-latte"],[data-theme="schale-daylight"],[data-theme="sakuga-paper"]) :is(.nav-item[data-view="settings"]>.nav-icon,.feature-row-icon[data-feature-icon="settings"]){filter:none}
-@media(max-width:600px){html[data-anime-illustrations="on"] :is(.character-empty,.pronoun-empty,.empty-review,.ai-log-empty)::before{width:120px;height:100px}html[data-anime-illustrations="on"] .review-loading::before{width:min(300px,76vw)}}
+@media(max-width:600px){html[data-anime-illustrations="on"] :is(.character-empty,.pronoun-empty,.empty-review,.ai-log-empty)::before{width:120px;height:120px}html[data-anime-illustrations="on"] .review-loading::before{width:min(300px,76vw)}}
 
 /* Cute Pastel Sidebars & Cinnamoroll Sky Signature Polish */
 html:is([data-theme="mikan-breeze"],[data-theme="sfacg-boluobao"],[data-theme="cinnamoroll-sky"],[data-theme="sakura-latte"],[data-theme="schale-daylight"]) .sidebar{border-right:1px solid var(--line)}
 html:is([data-theme="mikan-breeze"],[data-theme="sfacg-boluobao"],[data-theme="cinnamoroll-sky"],[data-theme="sakura-latte"],[data-theme="schale-daylight"]) .sidebar .project-select{background:#ffffff;border-color:var(--line);box-shadow:0 4px 12px color-mix(in srgb,var(--accent) 8%,transparent)}
 html:is([data-theme="mikan-breeze"],[data-theme="sfacg-boluobao"],[data-theme="cinnamoroll-sky"],[data-theme="sakura-latte"],[data-theme="schale-daylight"]) .sidebar .project-select:hover{border-color:color-mix(in srgb,var(--accent) 50%,var(--line));box-shadow:0 6px 16px color-mix(in srgb,var(--accent) 14%,transparent)}
 html:is([data-theme="mikan-breeze"],[data-theme="sfacg-boluobao"],[data-theme="cinnamoroll-sky"],[data-theme="sakura-latte"],[data-theme="schale-daylight"]) .sidebar .nav-item:is(.active,:hover){color:var(--accent)}
-html:is([data-theme="mikan-breeze"],[data-theme="sfacg-boluobao"],[data-theme="cinnamoroll-sky"],[data-theme="sakura-latte"],[data-theme="schale-daylight"]) .sidebar .nav-item.active{background:#ffffff;box-shadow:inset 3px 0 0 var(--accent),0 4px 12px color-mix(in srgb,var(--accent) 10%,transparent)}
+html:is([data-theme="mikan-breeze"],[data-theme="sfacg-boluobao"],[data-theme="cinnamoroll-sky"],[data-theme="sakura-latte"],[data-theme="schale-daylight"]) .sidebar .nav-item.active{background:#ffffff;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 28%,var(--line)),0 2px 8px color-mix(in srgb,var(--accent) 8%,transparent)}
 html:is([data-theme="mikan-breeze"],[data-theme="sfacg-boluobao"],[data-theme="cinnamoroll-sky"],[data-theme="sakura-latte"],[data-theme="schale-daylight"]) .sidebar-foot .all-features-button{border-color:var(--line)!important;background:#ffffff;color:var(--sidebar-ink);box-shadow:0 2px 8px color-mix(in srgb,var(--accent) 6%,transparent)}
 html:is([data-theme="mikan-breeze"],[data-theme="sfacg-boluobao"],[data-theme="cinnamoroll-sky"],[data-theme="sakura-latte"],[data-theme="schale-daylight"]) .sidebar-foot .all-features-button:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))!important;background:var(--soft);color:var(--accent)}
 html:is([data-theme="mikan-breeze"],[data-theme="sfacg-boluobao"],[data-theme="cinnamoroll-sky"],[data-theme="sakura-latte"],[data-theme="schale-daylight"]) .health{border-bottom-color:var(--line)}
@@ -177,7 +176,7 @@ html[data-theme="cinnamoroll-night"] .brand-mark{background:#2b2745;border-radiu
 html[data-theme="cinnamoroll-night"] .sidebar{border-right:1px solid var(--line);background:linear-gradient(180deg,#201c35 0%,#1a172b 100%)}
 html[data-anime-ui="on"][data-theme="cinnamoroll-night"] .sidebar .project-select{background:linear-gradient(145deg,#312b4f,#282342)!important;border:1.5px dashed rgba(255,158,199,.48)!important;box-shadow:0 6px 16px rgba(12,9,24,.28)}
 html[data-anime-ui="on"][data-theme="cinnamoroll-night"] .sidebar .project-select:hover{border-style:solid!important;border-color:#ff9ec7!important;box-shadow:0 6px 18px rgba(255,158,199,.2)}
-html[data-anime-ui="on"][data-theme="cinnamoroll-night"] .sidebar .nav-item.active{background:linear-gradient(90deg,rgba(133,207,255,.22),rgba(255,158,199,.18));border:1px solid rgba(255,158,199,.32);color:#ffffff;box-shadow:inset 3px 0 0 #ff9ec7,0 4px 12px rgba(12,9,24,.2)}
+html[data-anime-ui="on"][data-theme="cinnamoroll-night"] .sidebar .nav-item.active{background:linear-gradient(90deg,rgba(133,207,255,.22),rgba(255,158,199,.18));border:1px solid rgba(255,158,199,.38);color:#ffffff;box-shadow:0 4px 12px rgba(12,9,24,.2)}
 html[data-anime-ui="on"][data-theme="cinnamoroll-night"] .sidebar-foot .all-features-button{border-color:rgba(255,158,199,.3)!important;background:rgba(56,50,89,.65);color:var(--sidebar-ink)}
 html[data-anime-ui="on"][data-theme="cinnamoroll-night"] .sidebar-foot .all-features-button:hover{border-color:#ff9ec7!important;background:rgba(255,158,199,.18);color:#ffb8d6}
 html:is([data-theme="cinnamoroll-sky"],[data-theme="cinnamoroll-night"]) .brand:hover .brand-mark{transform:translateY(-1px) rotate(-3deg)}

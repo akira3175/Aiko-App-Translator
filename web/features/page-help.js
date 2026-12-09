@@ -6,6 +6,7 @@ export const pageHelp = {
   ],
   workspace: [
     ['Đọc và biên tập', 'Chọn truyện và chương trước khi làm việc. Dùng chế độ song song để đối chiếu bản gốc với bản dịch; chuyển chế độ hoặc bật Tập trung khi muốn gọn màn hình.'],
+    ['Chỉnh sửa bản gốc (raw)', 'Khung Bản gốc mặc định bị khóa chỉ đọc để tránh gõ nhầm khi bôi đen tra từ. Bấm Sửa gốc để mở khóa (kèm Tìm & Thay thế), sửa xong bấm Lưu gốc để tạo bản sao .bak và tự động chuẩn hoá cách dòng, xoá khoảng trống đầu dòng giống lúc nhập truyện; bấm Hủy để hoàn tác.'],
     ['Các công cụ', 'Dùng tìm kiếm chương và nút trước/tiếp để chuyển chương; Tìm trong truyện (Ctrl+Shift+F) tìm toàn dự án; Ctrl+F và Ctrl+H thao tác trong editor đang chọn; nút Kho ảnh quản lý ảnh chương.'],
     ['Lưu và chạy AI', 'Lưu bản dịch bằng nút Lưu bản dịch hoặc bật tự động lưu (sau 1,2 giây). Dịch lại (mặc định chọn sẵn Gemini Web, hỗ trợ cả 7 provider) tự sao lưu bản cũ trước khi chạy và khôi phục nếu gặp lỗi.'],
     ['Duyệt hiệu đính', 'Diff hiển thị ngay trong trình soạn thảo bản dịch: dòng đỏ là nội dung cũ chỉ đọc, dòng xanh là bản mới có thể sửa. Bạn vẫn chọn nhiều đoạn, tìm/thay thế và dùng Ctrl+Z như bình thường; dùng Trước/Sau và menu từng block để chọn giữ bản cũ hoặc nhận đề xuất AI.'],

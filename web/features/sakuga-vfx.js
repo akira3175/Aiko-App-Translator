@@ -18,7 +18,7 @@ const BUTTON_SELECTOR =
 const TAB_NAV_SELECTOR =
   '.nav-item, .segmented button, .settings-tabs button, .pipeline-tabs button, .context-tabs button, .help-topics button, .theme-option';
 const MILESTONE_SELECTOR =
-  '#saveButton, #confirmRetranslate, #confirmTask, #confirmBookExport, #confirmNewProject, #confirmChapterImport, #saveCharacters, #saveGlossaryButton, #saveContextEdit, #savePronounEdit, #createShare, #savePythonSettings, #saveR19, [data-run]';
+  '#saveButton, #saveSourceButton, #confirmRetranslate, #confirmTask, #confirmBookExport, #confirmNewProject, #confirmChapterImport, #saveCharacters, #saveGlossaryButton, #saveContextEdit, #savePronounEdit, #createShare, #savePythonSettings, #saveR19, [data-run]';
 const COMPLETION_TOAST_RE = /^(Đã lưu|Đã tạo|Đã xuất|Đã cập nhật|Hoàn tất|Đã nhập)/i;
 
 const canRender = () =>

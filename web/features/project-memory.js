@@ -346,6 +346,7 @@ export function createProjectMemoryFeature({api,copyPlainText,escapeHtml,execute
   }
 
   async function reviewCurrentChapter() {
+    if(state.sourceDirty)return toast('Bản gốc đang có thay đổi chưa lưu. Hãy bấm Lưu gốc hoặc Hủy trước.');
     const translatedChapters=state.chapters.filter(chapter=>chapter.translated);
     const targetIndex=translatedChapters.findIndex(
       chapter=>chapter.name===state.current

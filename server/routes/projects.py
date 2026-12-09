@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from http import HTTPStatus
 from urllib.parse import unquote
 from services.library.image_shelf import add_image, list_images, project_r2_image_map
+from services.library.raw_editor import save_raw_chapter
 from services.library.search import search_chapters
 from services.polish_review import ReviewConflict, change_review, load_review, save_translation
 
@@ -34,6 +35,7 @@ class ProjectRoutes:
     import_cancel: object
     upload_shelf_images: object = None
     project_image_urls: object = None
+    active_project_job: object = None
 
     def handle_get(self, handler, path, query):
         project = query.get("project", [""])[0]
@@ -219,10 +221,47 @@ class ProjectRoutes:
         if path.startswith("/api/chapter/"):
             name = unquote(path.rsplit("/", 1)[-1])
             try:
+                payload = handler.body()
+                if not isinstance(payload, dict):
+                    raise ValueError("Dữ liệu chương không hợp lệ")
+                if "raw" in payload and "translated" not in payload:
+                    if self.active_project_job:
+                        running = self.active_project_job(project)
+                        if running:
+                            handler.json_response(
+                                {
+                                    "error": f"Đang có tác vụ ({running}) chạy trên truyện này. Hãy chờ tác vụ hoàn tất trước khi sửa bản gốc."
+                                },
+                                HTTPStatus.CONFLICT,
+                            )
+                            return True
+                    project_path = self.safe_project(project)
+                    if not project_path.is_dir():
+                        raise ValueError("Không tìm thấy truyện")
+                    raw_dir, translated_dir = self.project_folders(project)
+                    raw_target = self.safe_file(raw_dir, name)
+                    translated_target = self.safe_file(translated_dir, name)
+                    if not raw_target.is_file() and not translated_target.is_file():
+                        raise ValueError("Không tìm thấy chương")
+                    formatted = save_raw_chapter(raw_target, payload.get("raw"))
+                    has_translation = (
+                        translated_target.is_file()
+                        and translated_target.stat().st_size > 10
+                    )
+                    handler.json_response(
+                        {
+                            "ok": True,
+                            "raw": formatted,
+                            "words": self.word_count(raw_target),
+                            "images": self.chapter_images(project, formatted),
+                            "has_translation": has_translation,
+                        }
+                    )
+                    return True
                 _, translated = self.project_folders(project)
                 target = self.safe_file(translated, name)
                 target.parent.mkdir(parents=True, exist_ok=True)
-                save_translation(target, str(handler.body().get("translated", "")))
+                save_translation(target, str(payload.get("translated", "")))
                 handler.json_response({"ok": True, "words": self.word_count(target)})
             except (ValueError, OSError, json.JSONDecodeError) as exc:
                 handler.json_response({"error": str(exc)}, HTTPStatus.BAD_REQUEST)

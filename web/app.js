@@ -23,7 +23,7 @@ import { createUpdateFeature } from './features/updates.js';
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
-const state = { projects: [], project: null, projectRevision: 0, chapters: [], reviews: [], context: {index:0,glossary:[],style_notes:'',prompt_preset:'default',prompt_role:'',prompt_task:'',prompt_presets:[],polish_prompt_preset:'default',polish_prompt_role:'',polish_prompt_task:'',polish_prompt_presets:[],raw_json:''}, characters: {content:'',count:0,exists:false,backup:false}, pronouns: {pairs:[],count:0,locked_count:0,raw_json:''}, pronounCurrent: null, characterDirty: false, glossaryDirty: false, reviewCurrent: null, currentImages: [], imageUrls: {}, current: null, dirty: false, timer: null };
+const state = { projects: [], project: null, projectRevision: 0, chapters: [], reviews: [], context: {index:0,glossary:[],style_notes:'',prompt_preset:'default',prompt_role:'',prompt_task:'',prompt_presets:[],polish_prompt_preset:'default',polish_prompt_role:'',polish_prompt_task:'',polish_prompt_presets:[],raw_json:''}, characters: {content:'',count:0,exists:false,backup:false}, pronouns: {pairs:[],count:0,locked_count:0,raw_json:''}, pronounCurrent: null, characterDirty: false, glossaryDirty: false, reviewCurrent: null, currentImages: [], imageUrls: {}, current: null, dirty: false, sourceEditing: false, sourceDirty: false, sourceSaving: false, timer: null };
 const navigationCounts={chapters:0,characters:0,pronouns:0};
 async function loadChapters({strict=false}={}) {
   if (!state.project) return;
@@ -67,6 +67,7 @@ async function selectProject(name) {
   const releaseReview=polishReviewFeature.freeze();
   try {
   if(polishReviewFeature.busy||!await polishReviewFeature.flush())return;
+  if(!editorFeature.confirmDiscardSource())return;
   const selection=++projectSelection;
   if (state.dirty) await saveChapter();
   if(selection!==projectSelection||state.dirty)return;
@@ -91,6 +92,7 @@ async function selectProject(name) {
   $('#currentChapter').textContent = 'Chọn một chương';
   updateChapterNavigation();
   setEditorValue('source',''); setEditorValue('target','');
+  editorFeature.lockSource();
   updateLineNumbers('source'); updateLineNumbers('target');
   state.reviews=[]; state.context={index:0,glossary:[],style_notes:'',prompt_preset:'default',prompt_role:'',prompt_task:'',prompt_presets:[],polish_prompt_preset:'default',polish_prompt_role:'',polish_prompt_task:'',polish_prompt_presets:[],raw_json:''};
   sharingFeature.render();
@@ -126,7 +128,7 @@ async function copyPlainText(text){
 }
 
 let pipelineFeature;
-const editorFeature=createEditorFeature({api,escapeHtml,positionPopover,saveChapter,state,toast});
+const editorFeature=createEditorFeature({api,escapeHtml,positionPopover,saveChapter,saveSourceChapter,state,toast});
 const {markdownToHtml,refreshFind,renderMarkdownEditors,runtime:editorRuntime,setEditorValue,updateCounts,updateLineNumbers,value:editorValue,views:editorViews}=editorFeature;
 const polishReviewFeature=createPolishReviewFeature({api,state,toast,escapeHtml,editorFeature,reload:async(name,project)=>{if(state.project!==project||state.current!==name)return;await openChapter(name);await loadChapters();}});
 const projectMemoryFeature=createProjectMemoryFeature({api,copyPlainText,escapeHtml,executePipeline:(...args)=>pipelineFeature.execute(...args),getSetting:key=>settingsFeature.getValue(key),onReviewsChanged:()=>renderChapterList(),markdownToHtml,navigationCounts,prettyName,saveChapter,state,toast});
@@ -141,7 +143,7 @@ const bookExportFeature=createBookExportFeature({escapeHtml,getChapters:()=>stat
 const chapterImportFeature=createChapterImportFeature({api,escapeHtml,getProject:()=>state.project,loadChapters,openChapter,toast});
 const publishingBooksFeature=createPublishingBooksFeature({api,escapeHtml,getProject:()=>state.project,getRevision:()=>state.projectRevision,toast});
 const hakoEditFeature=createHakoEditFeature({api,escapeHtml,executePipeline:(...args)=>pipelineFeature.execute(...args),getProject:()=>state.project,getTargets:()=>pipelineFeature.publishingTargets(),toast});
-const updateFeature=createUpdateFeature({api,escapeHtml,hasUnsavedChanges:()=>state.dirty||state.characterDirty,toast});
+const updateFeature=createUpdateFeature({api,escapeHtml,hasUnsavedChanges:()=>state.dirty||state.sourceDirty||state.characterDirty,toast});
 const settingsFeature=createSettingsFeature({api,escapeHtml,refreshUpdate:updateFeature.load,showView,toast});
 const sharingFeature=createSharingFeature({api,copyPlainText,escapeHtml,getChapters:()=>state.chapters,getProject:()=>state.project,getRevision:()=>state.projectRevision,openSettings:()=>settingsFeature.openGroup('sharing'),toast});
 pipelineFeature=createPipelineFeature({aiLogFeature,api,editorRuntime,editorViews,escapeHtml,loadChapters,loadProjects,openChapter,projectMemoryFeature,publishingBooksFeature,saveChapter,selectProject,settingsFeature,showView,state,toast,updateCounts});
@@ -185,6 +187,7 @@ async function openChapter(name,project=state.project,revision=state.projectRevi
   const releaseReview=polishReviewFeature.freeze();
   try {
   if(polishReviewFeature.busy||!await polishReviewFeature.flush())return false;
+  if(!editorFeature.confirmDiscardSource())return false;
   if (state.dirty) await saveChapter();
   if (state.dirty) return false;
   const request=state.chapterRequest=(state.chapterRequest||0)+1;
@@ -196,6 +199,7 @@ async function openChapter(name,project=state.project,revision=state.projectRevi
     $('#currentChapter').textContent = currentItem?.title||prettyName(name);
     renderPopover(); updateChapterNavigation();
     setEditorValue('source',chapter.raw);
+    editorFeature.lockSource();
     setEditorValue('target',chapter.translated);
     state.currentImages=chapter.images||[]; state.imageUrls={...(state.imageUrls||{}),...(chapter.image_urls||{})}; renderMarkdownEditors();
     updateCounts(); updateLineNumbers('source'); updateLineNumbers('target'); refreshFind('source'); refreshFind('target'); setSaveState('Đã đồng bộ'); renderWorkspaceReview();
@@ -228,6 +232,44 @@ async function createProject() {
   } catch(error){toast(error.message);} finally {button.disabled=false;$('#cancelNewProject').disabled=false;button.textContent='Tạo và tách truyện';}
 }
 
+async function saveSourceChapter() {
+  if (!state.current) return toast('Hãy chọn một chương trước');
+  if (!state.sourceEditing || state.sourceSaving) return;
+  const project = state.project, name = state.current, content = editorValue('source');
+  state.sourceSaving = true;
+  editorFeature.updateSourceEditUi();
+  setSaveState('Đang lưu bản gốc…');
+  try {
+    const res = await api('/api/chapter/' + encodeURIComponent(name) + '?project=' + encodeURIComponent(project), {
+      method: 'POST',
+      body: JSON.stringify({ raw: content }),
+    });
+    if (state.project !== project || state.current !== name) return;
+    state.sourceEditing = false;
+    state.sourceDirty = false;
+    state.sourceSaving = false;
+    setEditorValue('source', res.raw);
+    editorFeature.lockSource();
+    state.currentImages = res.images || state.currentImages;
+    renderMarkdownEditors();
+    updateCounts();
+    updateLineNumbers('source');
+    refreshFind('source');
+    setSaveState(state.dirty ? 'Chưa lưu' : 'Đã đồng bộ');
+    toast(res.has_translation
+      ? 'Đã lưu và chuẩn hoá bản gốc (bản dịch hiện tại giữ nguyên)'
+      : 'Đã lưu và chuẩn hoá bản gốc');
+    await loadChapters();
+  } catch (error) {
+    if (state.project === project && state.current === name) {
+      state.sourceSaving = false;
+      editorFeature.updateSourceEditUi();
+      setSaveState(state.dirty ? 'Chưa lưu' : 'Đã đồng bộ');
+    }
+    toast(error.message);
+  }
+}
+
 async function saveChapter() {
   if(polishReviewFeature.active)return polishReviewFeature.flush();
   if (!state.current) return toast('Hãy chọn một chương trước');
@@ -251,6 +293,8 @@ function showView(name) {
   $('#saveButton').style.display = name === 'workspace' ? '' : 'none';
   $('#retranslateButton').style.display = name === 'workspace' ? '' : 'none';
   $('#polishButton').style.display = name === 'workspace' ? '' : 'none';
+  if ($('#topActionsSep')) $('#topActionsSep').style.display = name === 'workspace' ? '' : 'none';
+  if ($('#saveState')) $('#saveState').style.display = name === 'workspace' ? '' : 'none';
   $('#sidebar').classList.remove('open');
   appShellFeature.renderNavigation();
   if(name==='library'){
@@ -400,7 +444,7 @@ apiKeyFeature.bind();
 publishingBooksFeature.bind();
 hakoEditFeature.bind();
 $('#openHakoSettings').onclick=()=>settingsFeature.openGroup('publishing');
-window.addEventListener('beforeunload', e=>{if(state.dirty||state.characterDirty){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload', e=>{if(state.dirty||state.sourceDirty||state.characterDirty){e.preventDefault();e.returnValue='';}});
 window.addEventListener('resize',()=>{repositionPopovers();updateLineNumbers('source');updateLineNumbers('target');});
 window.addEventListener('scroll',repositionPopovers,true);
 editorFeature.setEditorMode('source-text');

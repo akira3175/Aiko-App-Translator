@@ -1,6 +1,17 @@
 {
     "versions": [
         {
+            "version": "1.4.22",
+            "date": "2026-12-10",
+            "title": "Có gì mới?",
+            "summary": "",
+            "highlights": [
+                "**Tinh gọn Không gian dịch:** Sắp xếp lại thanh công cụ mạch lạc hơn (nhóm **Kho ảnh** cùng các tiện ích, đưa trạng thái **Đã đồng bộ** về cạnh cụm **Hiệu đính · Dịch lại · Lưu bản dịch**, gom gọn nút **Tập trung** và thanh bên hết thanh cuộn thừa), đồng thời làm dịu khung **Bản gốc**, cột số dòng và thanh cuộn tối mảnh để tập trung đọc–biên tập **Bản dịch tiếng Việt** thoải mái hơn.",
+                "**Làm mới minh họa & hoạt ảnh Aiko:** Cập nhật linh vật Aiko trạng thái trống (ngồi chồng sách cầm bút lông) và hoạt ảnh **Aiko đọc sách lật trang** mới mượt, sắc nét, đồng bộ hoàn toàn với tạo hình Aiko gốc và nhẹ dung lượng hơn.",
+                "**Chỉnh sửa trực tiếp Bản gốc (`Sửa gốc`):** Cho phép mở khóa, tìm/thay thế và lưu chỉnh sửa nội dung raw ngay trong *Không gian dịch* kèm tự sao lưu `.bak` an toàn."
+            ]
+        },
+        {
             "version": "1.4.21",
             "date": "2026-12-02",
             "title": "Có gì mới?",

@@ -56,16 +56,14 @@
 .settings-tabs button b { font-weight: inherit; }
 .settings-tabs button:hover { background: color-mix(in srgb, var(--soft) 45%, transparent); color: var(--ink); }
 .settings-tabs button.expanded { color: var(--ink); font-weight: 650; }
-.settings-tabs button.active { background: var(--soft); color: var(--accent); font-weight: 650; box-shadow: none; }
-.settings-tabs button.settings-root-item.active::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 99px; background: var(--accent); }
+.settings-tabs button.active { background: var(--soft); color: var(--accent); font-weight: 650; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent); }
 .settings-tabs .settings-chevron { width: 15px; height: 15px; color: var(--muted); opacity: .72; transform: rotate(-90deg); transition: transform .16s ease, color .16s ease, opacity .16s ease; }
 .settings-tabs button.expanded .settings-chevron { transform: rotate(0deg); color: var(--ink); opacity: .95; }
 .settings-tabs button:is(:hover,.active) .settings-chevron { color: currentColor; opacity: 1; }
 .settings-subitems { position: relative; display: grid; gap: 2px; margin: 2px 0 6px 16px; padding-left: 10px; border-left: 1px solid color-mix(in srgb, var(--line) 85%, transparent); }
 .settings-tabs button.settings-subitem { min-height: 34px; padding: 7px 10px; border-radius: 7px; color: var(--muted); font-size: 13px; font-weight: 500; }
 .settings-tabs button.settings-subitem:hover { background: color-mix(in srgb, var(--soft) 38%, transparent); color: var(--ink); }
-.settings-tabs button.settings-subitem.active { background: color-mix(in srgb, var(--soft) 78%, transparent); color: var(--accent); font-weight: 650; }
-.settings-tabs button.settings-subitem.active::before { content: ""; position: absolute; left: -11px; top: 6px; bottom: 6px; width: 2px; border-radius: 99px; background: var(--accent); }
+.settings-tabs button.settings-subitem.active { background: color-mix(in srgb, var(--soft) 78%, transparent); color: var(--accent); font-weight: 650; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent); }
 .settings-tabs .in-use-dot { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
 .settings-engine-usage { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0 0 16px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 11px; background: color-mix(in srgb, var(--soft) 38%, var(--surface)); color: var(--muted); font-size: 12.5px; }
 .settings-engine-usage[hidden] { display: none; }
@@ -300,7 +298,7 @@
   .settings-tabs {
     grid-area: tabs;
     position: sticky;
-    top: 96px;
+    top: calc(var(--topbar-height, 60px) + 20px);
     align-self: start;
     display: grid;
     gap: 3px;
@@ -313,7 +311,7 @@
   .python-settings { grid-area: content; min-width: 0; margin-top: 0; }
   .python-settings-head {
     position: sticky;
-    top: 76px;
+    top: var(--topbar-height, 60px);
     z-index: 5;
     margin: 0 0 18px;
     padding: 8px;
@@ -373,7 +371,7 @@
 .pipeline-stage-setting summary { min-height: 52px; padding: 14px 16px; }
 .pipeline-stage-setting summary strong { font-size: 14px; }
 .pipeline-stage-setting summary span { font-weight: 650; }
-.pipeline-stage-setting[open] summary { box-shadow: inset 3px 0 0 var(--accent); }
+.pipeline-stage-setting[open] summary strong { color: var(--accent); }
 .pipeline-stage-body { gap: 16px; padding: 2px 16px 16px; }
 .pipeline-stage-body .python-setting {
   grid-template-rows: auto 44px minmax(40px,auto);
@@ -478,7 +476,7 @@
 .update-progress { width: min(520px,100%); margin-top: 5px; }
 .update-progress[hidden] { display: none; }
 .update-progress-track { height: 7px; overflow: hidden; border-radius: 999px; background: var(--line); }
-.update-progress-track i { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--accent); transition: width .2s ease; }
+.update-progress-track i { display: block; width: 100%; height: 100%; border-radius: inherit; background: var(--accent); transform-origin: left center; transform: scaleX(0); transition: transform .2s ease; }
 .update-progress.indeterminate .update-progress-track i { width: 35%; animation: update-slide 1.1s ease-in-out infinite; }
 .update-progress small { display: block; margin-top: 6px; font: 600 11px Consolas,"Courier New",monospace; }
 @keyframes update-slide { from { transform: translateX(-110%); } to { transform: translateX(300%); } }

@@ -245,6 +245,7 @@ export function createPipelineFeature({aiLogFeature,api,editorRuntime,editorView
     } catch(error) { toast('Không thể sao chép vào clipboard'); }
   }
   async function configureTask(kind) {
+    if(state.sourceDirty)return toast('Bản gốc đang có thay đổi chưa lưu. Hãy bấm Lưu gốc hoặc Hủy trước.');
     const promptRequest=++manualPromptRequest;
     const schema=taskSchemas[kind];
     if(!schema) return executePipeline(kind,{});
@@ -316,6 +317,7 @@ export function createPipelineFeature({aiLogFeature,api,editorRuntime,editorView
   }
 
   function confirmTask() {
+    if(state.sourceDirty)return toast('Bản gốc đang có thay đổi chưa lưu. Hãy bấm Lưu gốc hoặc Hủy trước.');
     const config=Object.fromEntries($$('[data-task-field]').map(field=>[field.dataset.taskField,field.type==='checkbox'?field.checked:field.value]));
     if(pendingTask==='pipeline'){
       if(!$('#chooseTranslationStart').checked)delete config.start_chapter;
@@ -500,6 +502,7 @@ export function createPipelineFeature({aiLogFeature,api,editorRuntime,editorView
 
   async function startRetranslate() {
     if (!state.current) return toast('Hãy chọn một chương trước');
+    if (state.sourceDirty) return toast('Bản gốc đang có thay đổi chưa lưu. Hãy bấm Lưu gốc hoặc Hủy trước.');
     if(!confirmGlossaryCoverage('retranslate'))return;
     if (state.dirty) await saveChapter();
     const engine = $('input[name="engine"]:checked').value;
@@ -529,6 +532,7 @@ export function createPipelineFeature({aiLogFeature,api,editorRuntime,editorView
 
   async function startPolish() {
     if(!state.current)return toast('Hãy chọn một chương trước');
+    if(state.sourceDirty)return toast('Bản gốc đang có thay đổi chưa lưu. Hãy bấm Lưu gốc hoặc Hủy trước.');
     if(state.polishReview)return toast('Hãy lưu hoặc bỏ bản hiệu đính đang chờ duyệt trước khi chạy lại');
     if(state.dirty)await saveChapter();
     if(state.dirty)return;

@@ -209,6 +209,16 @@ lan_routes = LanRoutes(
 )
 
 
+def _active_project_job(project_name: str):
+    active = active_translation()
+    if active and active.get("project") == project_name:
+        return str(active.get("kind", "dịch"))
+    for kind, job in list(jobs.items()):
+        if job.get("status") == "running" and job.get("project") == project_name:
+            return str(kind)
+    return None
+
+
 project_routes = ProjectRoutes(
     root=ROOT,
     library=LIBRARY,
@@ -232,6 +242,7 @@ project_routes = ProjectRoutes(
         boto3_module=boto3,
     ),
     project_image_urls=project_r2_image_map,
+    active_project_job=_active_project_job,
 )
 settings_routes = SettingsRoutes(
     configuration=configuration_service,
