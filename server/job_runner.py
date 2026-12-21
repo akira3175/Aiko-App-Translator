@@ -159,8 +159,11 @@ class JobRunner:
         )
         try:
             backup.unlink(missing_ok=True)
-            if target.exists():
-                target.replace(backup)
+            from cores.chapters.history import snapshot
+            from cores.pronouns.storage import _write_lock
+            with _write_lock(target):
+                if target.exists():
+                    target.replace(backup)
             process = self._start_process(
                 job_key,
                 self.pipelines[pipeline_kind],
@@ -180,7 +183,10 @@ class JobRunner:
                     output or "Translation did not create an output file",
                 )
                 return
-            backup.unlink(missing_ok=True)
+            with _write_lock(target):
+                if backup.exists():
+                    snapshot(target, "retry", target.read_text(encoding="utf-8"), source=backup)
+                    backup.unlink()
             self._finish_job(job_key, "done", output)
         except Exception as exc:
             if backup.exists():

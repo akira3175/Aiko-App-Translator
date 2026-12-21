@@ -1,5 +1,6 @@
 """Durable, optimistic review sessions; proposals never replace a live chapter."""
 
+from cores.chapters.history import snapshot, write_translation
 import difflib
 import json
 import re
@@ -105,11 +106,11 @@ def change_review(target, request):
             current = Path(target).read_text(encoding="utf-8")
             if current != review["original"]:
                 raise ReviewConflict("Bản dịch đã được sửa sau khi bắt đầu hiệu đính. Bản đang duyệt vẫn được giữ; hãy đối chiếu trước khi lưu.")
+            snapshot(Path(target), "polish", content)
             _atomic_text(Path(target), content, backup=True)
             path.unlink()
         return {"ok": True, "translated": content}
 
 
-def save_translation(target, content):
-    with _write_lock(target):
-        _atomic_text(Path(target), content)
+def save_translation(target, content, autosave=False, expected=None):
+    write_translation(target, content, "auto" if autosave else "edit", expected=expected)

@@ -1,0 +1,11 @@
+#historyButton svg{display:block}
+.translation-history{width:min(820px,94vw);height:min(760px,90dvh);margin:auto;padding:18px;border:1px solid var(--line);border-radius:14px;color:var(--ink);background:var(--surface)}
+.translation-history[open]{display:flex;flex-direction:column;gap:12px}
+.translation-history::backdrop{background:rgb(8 15 30 / 48%)}
+.translation-history :is(header,footer){display:flex;align-items:center;justify-content:space-between;gap:8px}
+.translation-history footer span,.translation-history small{color:var(--muted);font:500 12px/1.5 system-ui}
+.translation-history section{position:relative;flex:1;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;padding:12px;border-block:1px solid var(--line)}
+.translation-history article{margin:10px 0;padding:12px;background:var(--soft);border-radius:8px}
+.translation-history article div{border-left:3px solid #369e79;background:#369e7917;padding:6px 10px;margin:4px 0 10px}
+.translation-history article div+small+div{border-color:#db795c;background:#db795c17}
+.translation-history select{width:100%;min-height:38px;background:var(--surface);color:inherit;border:1px solid var(--line);border-radius:6px}

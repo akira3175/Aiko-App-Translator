@@ -1,7 +1,7 @@
 const $=selector=>document.querySelector(selector);
 const $$=selector=>[...document.querySelectorAll(selector)];
 
-export function createPipelineFeature({aiLogFeature,api,editorRuntime,editorViews,escapeHtml,loadChapters,loadProjects,openChapter,projectMemoryFeature,publishingBooksFeature,saveChapter,selectProject,settingsFeature,showView,state,toast,updateCounts}) {
+export function createPipelineFeature({openQuality,aiLogFeature,api,editorRuntime,editorViews,escapeHtml,loadChapters,loadProjects,openChapter,projectMemoryFeature,publishingBooksFeature,saveChapter,selectProject,settingsFeature,showView,state,toast,updateCounts}) {
   let activeJobKind=null;
   let novelStreamSequence=0;
   let novelStreamLine=null;
@@ -165,6 +165,7 @@ export function createPipelineFeature({aiLogFeature,api,editorRuntime,editorView
     {id:'manual',code:'MN',group:'translation',title:'Dịch thủ công',desc:'Xuất prompt và nhận kết quả AI trực tiếp.'},
     {id:'context',code:'CT',group:'memory',title:'Tạo Context',desc:'Sinh glossary bằng engine đã chọn trong Cài đặt.'},
     {id:'characters',code:'CH',group:'memory',title:'Hồ sơ nhân vật',desc:'Phân tích và cập nhật thông tin nhân vật.'},
+    {id:'offline',code:'QC',group:'quality',title:'Quét không dùng AI',desc:'Tìm lỗi thuật ngữ, sót chữ, trùng đoạn, dấu câu, ảnh và nội dung bất thường trong bản đã lưu.'},
     {id:'review',code:'RV',group:'quality',title:'Review toàn bộ',desc:'Đối chiếu raw và bản dịch để tìm lỗi nội dung.'},
     {id:'hako',code:'UP',group:'publishing',title:'Đăng lên Hako',desc:'Đăng chương Markdown và tải ảnh lên R2 khi cần.'},
   ];
@@ -574,6 +575,7 @@ export function createPipelineFeature({aiLogFeature,api,editorRuntime,editorView
 
   function handleDocumentClick(event) {
     const run=event.target.closest('[data-run]');
+    if(run?.dataset.run==='offline')return openQuality();
     if(run)configureTask(run.dataset.run);
   }
 

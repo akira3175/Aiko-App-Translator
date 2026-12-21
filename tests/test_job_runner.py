@@ -110,6 +110,33 @@ class JobRunnerTests(unittest.TestCase):
         self.assertEqual(str(self.interactions), command[2])
         self.assertEqual([True], streaming_states)
 
+    def test_retranslate_keeps_previous_translation_in_history(self):
+        from cores.chapters.history import history
+        target = self.translated / "c1.md"
+        target.write_text("before", encoding="utf-8")
+
+        def complete(*args):
+            target.write_text("after", encoding="utf-8")
+            return "ok"
+
+        self.runner(stream=complete).retranslate("gemini-api", "Demo", target.name, "claim-3")
+        self.assertEqual("done", self.jobs["retranslate"]["status"])
+        item, = history(target)["items"]
+        self.assertEqual("retry", item["reason"])
+        self.assertEqual("before", history(target, item["key"])["text"])
+
+    def test_identical_retranslation_creates_no_archive(self):
+        target = self.translated / "c1.md"
+        target.write_text("same", encoding="utf-8")
+
+        def complete(*args):
+            target.write_text("same", encoding="utf-8")
+            return "ok"
+
+        self.runner(stream=complete).retranslate("gemini-api", "Demo", target.name, "claim-3")
+        self.assertEqual("done", self.jobs["retranslate"]["status"])
+        self.assertFalse((self.project / ".history").exists())
+
     def test_retranslate_restores_backup_when_process_fails(self):
         chapter = "c1.md"
         target = self.translated / chapter
@@ -121,6 +148,7 @@ class JobRunnerTests(unittest.TestCase):
 
         self.assertEqual("old translation", target.read_text(encoding="utf-8"))
         self.assertFalse(target.with_suffix(".md.web-backup").exists())
+        self.assertFalse((self.project / ".history").exists())
         self.assertEqual("error", self.jobs["retranslate"]["status"])
         self.assertEqual(["claim-3"], self.released)
 

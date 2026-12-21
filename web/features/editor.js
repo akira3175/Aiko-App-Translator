@@ -46,10 +46,10 @@ export function createEditorFeature({api,escapeHtml,positionPopover,saveChapter,
         });
       }
     });
-    views.target.on('change',view=>{
+    views.target.on('change',(view,change)=>{
       $('#targetEditor').value=view.getValue();
       if(!runtime.syncing){
-        markTargetChanged();
+        markTargetChanged(change?.origin==='history');
         requestAnimationFrame(()=>{
           const cursor=view.getCursor();
           const height=view.getScrollInfo().clientHeight;
@@ -375,10 +375,10 @@ export function createEditorFeature({api,escapeHtml,positionPopover,saveChapter,
     updateCounts(); updateLineNumbers('source'); renderMarkdownEditors(); refreshFind('source'); updateSourceEditUi();
   }
 
-  function markTargetChanged() {
+  function markTargetChanged(restoring) {
     if(state.polishReview){updateCounts();refreshFind('target');return;}
     state.dirty=true; updateCounts(); updateLineNumbers('target'); renderMarkdownEditors(); refreshFind('target'); setSaveState('Chưa lưu');
-    clearTimeout(state.timer); if($('#autosave').checked)state.timer=setTimeout(saveChapter,1200);
+    clearTimeout(state.timer); if($('#autosave').checked)state.timer=setTimeout(()=>saveChapter(!restoring),1200);
   }
   
   function expandFindReplacement(replacement,match) {

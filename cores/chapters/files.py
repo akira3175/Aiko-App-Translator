@@ -79,11 +79,11 @@ def save_translated_md(raw_filepath, translated_dir, title, content, *, image_ma
     os.makedirs(translated_dir, exist_ok=True)
     from cores.chapters.images import image_mode_path, restore_images
 
+    from cores.chapters.history import write_translation
     output_path = os.path.join(translated_dir, os.path.basename(raw_filepath))
     if image_markers is not None:
         restored = restore_images(content, image_markers, title)
-        with open(output_path, "w", encoding="utf-8") as handle:
-            handle.write(f"# {title}\n\n{restored.strip()}\n")
+        write_translation(output_path, f"# {title}\n\n{restored.strip()}\n")
         image_mode_path(output_path).write_text("markers\n", encoding="utf-8")
         return output_path
     with open(raw_filepath, "r", encoding="utf-8") as handle:
@@ -113,8 +113,7 @@ def save_translated_md(raw_filepath, translated_dir, title, content, *, image_ma
         translated_index += 1
 
     output_path = os.path.join(translated_dir, os.path.basename(raw_filepath))
-    with open(output_path, "w", encoding="utf-8") as handle:
-        handle.write("\n".join(output))
+    write_translation(output_path, "\n".join(output))
     image_mode_path(output_path).unlink(missing_ok=True)
     return output_path
 

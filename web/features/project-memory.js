@@ -3,7 +3,7 @@ import {createCharactersFeature} from './characters.js';
 const $=selector=>document.querySelector(selector);
 const $$=selector=>[...document.querySelectorAll(selector)];
 
-export function createProjectMemoryFeature({api,copyPlainText,escapeHtml,executePipeline,getSetting,markdownToHtml,navigationCounts,prettyName,saveChapter,state,toast,onReviewsChanged=()=>{}}) {
+export function createProjectMemoryFeature({onGlossarySaved=()=>{},api,copyPlainText,escapeHtml,executePipeline,getSetting,markdownToHtml,navigationCounts,prettyName,saveChapter,state,toast,onReviewsChanged=()=>{}}) {
   let pronounEdit=null;
   let reviewLoadingChapter=null;
   let contextPreviewRevision=0;
@@ -175,7 +175,7 @@ export function createProjectMemoryFeature({api,copyPlainText,escapeHtml,execute
     const button=$('#saveGlossaryButton');button.disabled=true;button.textContent='Đang lưu…';
     try {
       state.context=await api('/api/context?project='+encodeURIComponent(state.project),{method:'POST',body:JSON.stringify({glossary_items:items})});
-      state.glossaryDirty=false;renderContext($('#glossarySearch').value);toast('Đã lưu glossary · Có bản sao .bak');
+      state.glossaryDirty=false;onGlossarySaved();renderContext($('#glossarySearch').value);toast('Đã lưu glossary · Có bản sao .bak');
     } catch(error) { toast(error.message); }
     finally { button.textContent='Lưu thay đổi';button.disabled=!state.glossaryDirty; }
   }
@@ -299,7 +299,7 @@ export function createProjectMemoryFeature({api,copyPlainText,escapeHtml,execute
       const context_fields={index:nextIndex,style_notes:$('#contextStyleEditor').value,glossary:$('#contextGlossaryEditor').value,prompt_preset:$('#contextPromptPreset').value,prompt_role:$('#contextPromptRole').value,prompt_task:$('#contextPromptTask').value,polish_prompt_preset:$('#contextPolishPromptPreset').value,polish_prompt_role:$('#contextPolishPromptRole').value,polish_prompt_task:$('#contextPolishPromptTask').value};
       context_fields.context_instructions=$('#contextGenerationInstructions').value;
       state.context=await api('/api/context?project='+encodeURIComponent(state.project),{method:'POST',body:JSON.stringify({context_fields})});
-      state.glossaryDirty=false;
+      state.glossaryDirty=false;onGlossarySaved();
       renderContext($('#glossarySearch').value); $('#contextModal').classList.remove('open'); toast('Đã lưu an toàn · Có bản sao lưu .bak');
     } catch(error) { toast(error.message); }
     finally { button.disabled=false; button.textContent='Kiểm tra và lưu an toàn'; }
@@ -309,7 +309,7 @@ export function createProjectMemoryFeature({api,copyPlainText,escapeHtml,execute
     const button=$('#confirmGlossaryImport'); button.disabled=true; button.textContent='Đang nạp…';
     try {
       const context=await api('/api/context?project='+encodeURIComponent(state.project),{method:'POST',body:JSON.stringify({glossary_text:$('#glossaryImportText').value})});
-      state.context=context; state.glossaryDirty=false; renderContext($('#glossarySearch').value); $('#glossaryModal').classList.remove('open');
+      state.context=context; state.glossaryDirty=false;onGlossarySaved(); renderContext($('#glossarySearch').value); $('#glossaryModal').classList.remove('open');
       $('#glossaryImportText').value=''; toast(`Đã nạp ${context.imported||0} thuật ngữ`);
     } catch(error) { toast(error.message); }
     finally { button.disabled=false; button.textContent='Nạp glossary'; }
@@ -399,9 +399,7 @@ export function createProjectMemoryFeature({api,copyPlainText,escapeHtml,execute
 
   function bind() {
     $('#reviewSource').onchange=event=>loadReviews(event.target.value);
-    $('#reviewToggle').onclick=()=>$('#workspaceReview').classList.toggle('open');
     $('#reviewCurrentChapter').onclick=reviewCurrentChapter;
-    $('#closeWorkspaceReview').onclick=()=>$('#workspaceReview').classList.remove('open');
     $('#glossarySearch').oninput=event=>renderContext(event.target.value);
     $('#addGlossaryButton').onclick=addGlossaryItem;
     $('#saveGlossaryButton').onclick=saveGlossaryChanges;

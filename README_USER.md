@@ -104,3 +104,32 @@ Trong **Cài đặt → Chung**, có thể chọn **23 bảng màu** (bao gồm 
 - Windows 10/11 64-bit, có kết nối internet khi dùng AI hoặc Google Translate.
 - Giải nén trước khi chạy, không chạy trực tiếp bên trong file ZIP.
 - Sao lưu định kỳ bằng cách sao chép thư mục `truyen` và `data` (chứa `apikeys.txt`, `r19_words.txt`); gói phát hành mới không bao giờ chứa hoặc ghi đè dữ liệu truyện cá nhân.
+
+## Aiko Reader trên điện thoại
+
+Reader dùng một Worker, một bucket R2 riêng và một cơ sở dữ liệu D1 trong tài khoản Cloudflare của bạn. Chỉ bật cho truyện bạn muốn đưa lên Cloudflare. Khác với chia sẻ bản đọc, người ghép nối được quyền sửa toàn bộ bản dịch của truyện đó.
+
+1. Chạy Aiko trên PC, vào **Cài đặt → Xuất bản & Chia sẻ → Aiko Reader** bằng địa chỉ 127.0.0.1 của app.
+2. Trên Cloudflare, kích hoạt R2 và tạo tên miền workers.dev trước. Chuẩn bị Account ID và API token giới hạn trong tài khoản đó với quyền sửa Workers Scripts, Workers R2 Storage và D1. Nhập vào màn hình thiết lập trên PC. Không gửi token cho người khác. Có thể phát sinh phí sử dụng Cloudflare.
+3. Chọn **Thiết lập Reader**. App tạo tài nguyên riêng và lưu khóa quản lý trong thư mục AikoReader thuộc LocalAppData của máy này. Giữ riêng tư thư mục này. API token triển khai không được lưu trong cấu hình. Khi cập nhật Reader, dùng mục cập nhật trong cùng màn hình trên đúng máy và đường dẫn cài đặt.
+4. Mở truyện, vào **Đồng bộ thiết bị** và bấm **Bật đồng bộ truyện này**. Đợi báo số chương đã gửi và kiểm tra các chương tạm bỏ qua trước khi tắt PC. App gửi bản dịch, bản gốc tương ứng và ảnh theo tùy chọn. Glossary, prompt, tài khoản AI và lịch sử không được tải lên.
+5. Chọn **QR truyện này** cho cộng tác viên hoặc **QR thư viện** cho máy cá nhân, dùng camera điện thoại quét mã và xác nhận tên thiết bị. Mỗi mã có hiệu lực 5 phút, chỉ dùng một lần. Dùng lại đúng trình duyệt đã ghép nối. Nếu biểu tượng trên màn hình chính mở một vùng lưu trữ riêng, cần ghép nối lại trong vùng đó.
+6. Mở chương khi có mạng để tải về. Chạm một đoạn để sửa hoặc chọn **Sửa cả chương**. Bấm **Lưu bản dịch** trước khi thoát. Chỉ các chương đã mở mới đọc được khi ngoại tuyến. Dữ liệu chờ được lưu trong trình duyệt. Mở lại Reader và kiểm tra trạng thái đồng bộ khi có mạng, trước khi xóa dữ liệu trình duyệt.
+7. PC kiểm tra đồng bộ khi mở truyện và sau khi lưu bản dịch trong editor. Nếu PC vẫn mở hoặc vừa dịch hàng loạt, chọn **Đồng bộ ngay**. Chương đang hiệu đính sẽ được bỏ qua. Chỉnh sửa khác dòng có thể tự gộp. Nếu cùng sửa một đoạn, đối chiếu rồi chọn bản cần giữ. PC tạo mốc lịch sử trước khi thay đổi bản dịch.
+
+**Tạm dừng tự động** chỉ ngừng đồng bộ tự động trên PC. Trong **Thiết bị cá nhân** hoặc **Thiết bị của truyện**, thu hồi từng quyền đã cấp để chặn các yêu cầu tiếp theo. Bản đã tải xuống vẫn còn trên điện thoại. Xóa dữ liệu trong mục lục trên điện thoại sau khi đã đồng bộ. Xóa hoặc đổi tên một chương trên PC không xóa bản cũ trên Cloudflare. Không dùng Reader thay cho bản sao lưu.
+
+### Đọc truyện, ảnh và sao chép
+
+- Nếu đã thiết lập Reader phiên bản cũ, vào **Cài đặt → Xuất bản & Chia sẻ → Aiko Reader → Cập nhật Worker**. Dùng lại đúng tài khoản đã thiết lập. Đóng các tab Reader cũ và mở lại để cập nhật giao diện.
+- Trong **Đồng bộ thiết bị → Ảnh minh họa**, mặc định chỉ đồng bộ ảnh được nhắc đến trong bản gốc hoặc bản dịch của chương đã dịch. Có thể chọn toàn kho hoặc tắt. Bấm **Lưu tùy chọn ảnh → Đồng bộ ngay**. Ảnh có URL R2 công khai được dùng lại khi bật tùy chọn tương ứng. Ảnh cục bộ khác được gửi đến bucket riêng, tối đa 32 MB mỗi ảnh. Tắt đồng bộ không xóa các tệp đã tải lên hay bản đã lưu trên điện thoại.
+- Trên điện thoại, chọn **Đồng bộ**. Nhấn **Aa** để đổi nền, phông, cỡ chữ và khoảng cách dòng. Khi đọc, chạm trang để ẩn thanh công cụ. Chạm ảnh để mở lớn. Ảnh được tải khi cuộn đến gần nên hãy mở những ảnh cần đọc trước khi ngoại tuyến.
+- Bật **Biên tập** rồi chạm một đoạn hoặc chọn **Sửa cả chương**. Bấm **Chèn ảnh** để đặt mã ảnh ở vị trí con trỏ và lưu bản dịch. **Kho ảnh** có bộ lọc theo chương và nút chép mã.
+- **Sao chép** hỗ trợ bản dịch có định dạng, Markdown và bản gốc. Trong bảng sửa có **Chép đoạn**. Trình duyệt hỗ trợ clipboard HTML sẽ nhận ảnh công khai dưới dạng ảnh, văn bản thuần dùng BBCode. Ảnh riêng giữ mã Markdown. URL HTTPS ngoài truyện được tải trực tiếp từ nguồn khi hiển thị.
+
+### Thư viện cá nhân và biên tập trên điện thoại
+
+- **QR thư viện** cấp quyền đọc và sửa mọi truyện đã bật đồng bộ trên PC này, bao gồm cả truyện được bật sau này. Chỉ quét bằng thiết bị cá nhân. **QR truyện này** chỉ cấp quyền cho truyện đang chọn. Nếu một máy đã nhận cả hai loại quyền, hãy thu hồi cả hai để ngừng hoàn toàn truy cập. Tạm dừng đồng bộ tự động không thu hồi quyền.
+- Quét QR cá nhân một lần. Mở **Thư viện** hoặc bấm **Đồng bộ** tại đó để lấy danh sách mới. Mỗi thẻ có số chương, trạng thái bản nháp hoặc thay đổi chờ gửi, và nút đọc tiếp nếu đã mở. Ảnh bìa dùng ảnh có tên chứa cover, bia hoặc bìa, nếu thiếu dùng ảnh đầu tiên đã đồng bộ. Không có ảnh thì hiện chữ cái đầu.
+- Chạm hai lần vào đoạn để sửa nhanh, nhấn giữ để chép hoặc xem bản gốc cả chương. Trong **Biên tập**, chạm một đoạn hay chọn **Sửa cả chương**. Bôi đen rồi bấm B, I hoặc S để thêm hoặc bỏ định dạng Markdown. Dòng đang sửa có bản xem trước trực tiếp. Dùng ↶, ↷ để hoàn tác và làm lại. **Tìm & thay** phân biệt hoa thường và chỉ tác động lên nội dung đang mở trong editor.
+- Mỗi chương có một nháp lưu tự động trên trình duyệt. Chỉ khi bấm **Lưu** thì thay đổi mới được đưa vào hàng chờ đồng bộ. **Hủy** và xác nhận sẽ xóa nháp. Mở lại chương để tiếp tục nháp. Nếu bản trên PC đã đổi, sao chép phần cần giữ từ nháp cũ trước khi bỏ nháp và sửa bản mới.

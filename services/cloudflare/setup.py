@@ -84,13 +84,13 @@ def _r2_credentials(account_id, api_token, bucket, api_call):
     return access_key_id, secret_access_key, bucket_created
 
 
-def _multipart_worker(source: bytes, bucket: str):
+def _multipart_worker(source: bytes, bucket: str, bindings=None):
     boundary = f"----Aiko{secrets.token_hex(16)}"
     metadata = json.dumps(
         {
             "main_module": "index.js",
             "compatibility_date": datetime.now(timezone.utc).date().isoformat(),
-            "bindings": [
+            "bindings": bindings or [
                 {"type": "r2_bucket", "name": "SHARE_BUCKET", "bucket_name": bucket}
             ],
         }

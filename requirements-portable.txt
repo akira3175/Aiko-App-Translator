@@ -8,3 +8,5 @@ boto3==1.43.29
 playwright-stealth==2.0.2
 Pillow==11.0.0
 cryptography==47.0.0
+regex==2026.4.4
+segno==1.6.6

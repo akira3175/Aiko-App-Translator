@@ -3,7 +3,7 @@
 DEFAULT_R19_MODEL = "gemini-flash-lite-latest"
 
 DEFAULT_PINNED_SIDEBAR = [
-    "workspace", "chapters", "pipeline", "terminology", "characters", "help",
+    "workspace", "chapters", "pipeline", "terminology", "characters", "sharing", "devices", "help",
 ]
 SIDEBAR_FEATURES = set(DEFAULT_PINNED_SIDEBAR) | {
     "sharing", "hakoEdit", "pronouns", "r19", "ai-log", "settings", "library",

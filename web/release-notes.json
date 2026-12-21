@@ -1,6 +1,19 @@
 {
     "versions": [
         {
+            "version": "1.4.23",
+            "date": "2026-12-22",
+            "title": "Có gì mới?",
+            "summary": "",
+            "highlights": [
+                "**Aiko Reader:** Đọc và chỉnh sửa bản dịch trên điện thoại, hỗ trợ ngoại tuyến, định dạng văn bản và ảnh minh họa.",
+                "**Đồng bộ đa thiết bị:** Kết nối bằng QR, tự động đồng bộ và quản lý quyền truy cập.",
+                "**Kiểm tra bản dịch:** Bổ sung kiểm tra nhanh và cải thiện AI Review.",
+                "**Quản lý biên tập:** Theo dõi tiến độ, lưu lịch sử và khôi phục bản dịch.",
+                "Cải thiện giao diện, tối ưu hiệu suất và sửa lỗi."
+            ]
+        },
+        {
             "version": "1.4.22",
             "date": "2026-12-10",
             "title": "Có gì mới?",

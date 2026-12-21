@@ -27,6 +27,45 @@ class _Handler:
 
 
 class ProjectRouteTests(unittest.TestCase):
+    def test_offline_scan_ignore_and_undo(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "Demo").mkdir()
+            routes = self._routes(root)
+            (root / "translated" / "c.md").write_text("Chữ 中文", encoding="utf-8")
+
+            def request(action, body):
+                h = _Handler(body)
+                routes.handle_post(h, "/api/quality/" + action, {"project": ["Demo"]})
+                self.assertEqual(200, h.responses[-1][0])
+                return h.responses[-1][1]
+
+            data = {"names": ["c.md", "missing.md"]}
+            initial = request("scan", data)
+            self.assertEqual(["missing.md"], initial["skipped"])
+            item, = initial["items"]
+            self.assertFalse(item["ignored"])
+            for status in (True, False):
+                request("ignore", {"id": item["id"], "ignored": status})
+                self.assertEqual(status, request("scan", data)["items"][0]["ignored"])
+
+    def test_history_after_editor_saves(self):
+        with tempfile.TemporaryDirectory() as directory:
+            routes = self._routes(Path(directory))
+            query = {"project": ["Demo"]}
+            for text in ("Một", "Hai", "Hai"):
+                h = _Handler({"translated": text})
+                routes.handle_post(h, "/api/chapter/c.md", query)
+                self.assertEqual(200, h.responses[-1][0])
+            url = "/api/translation-history/c.md"
+            routes.handle_get(h, url, query)
+            item, = h.responses[-1][1]["items"]
+            self.assertEqual("edit", item["reason"])
+            routes.handle_get(h, url, dict(query, version=[item["key"]]))
+            self.assertEqual({"text": "Một"}, h.responses[-1][1])
+            routes.handle_get(h, url, dict(query, version=["../c.md"]))
+            self.assertEqual(400, h.responses[-1][0])
+
     def test_ai_import_preview_passes_method_to_service(self):
         with tempfile.TemporaryDirectory() as directory:
             calls = []

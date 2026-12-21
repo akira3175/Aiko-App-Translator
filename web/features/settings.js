@@ -14,6 +14,7 @@ const settingsGroups={
   'antigravity-cli':['Antigravity CLI','Dùng gói thuê bao và AI Credits của tài khoản Antigravity đã đăng nhập qua lệnh agy trên máy.'],
   'gpt-api':['OpenAI API','Khóa, model và thông số cho các công đoạn dùng OpenAI API.'],
   publishing:['Xuất bản','Tài khoản Hako và kho ảnh Cloudflare R2.'],
+  reader:['Aiko Reader','Kết nối Cloudflare một lần cho tất cả truyện trên máy này.'],
   sharing:['Chia sẻ','Bucket R2 private và Worker phục vụ bản đọc chia sẻ.'],
   general:['Chung','Hành vi chung của workspace và quy trình hậu xử lý.'],
 };
@@ -37,7 +38,7 @@ const SETTINGS_ROOT_ITEMS=[
     label:'Nguồn AI',
     groups:['gemini-api','antigravity-cli','chatgpt-plan','gpt-api','gemini-web','google-ai-studio-web','chatgpt-web'],
   },
-  {id:'distribution',label:'Xuất bản & Chia sẻ',groups:['publishing','sharing']},
+  {id:'distribution',label:'Xuất bản & Chia sẻ',groups:['publishing','sharing','reader']},
 ];
 const sectionForGroup=group=>SETTINGS_ROOT_ITEMS.find(item=>item.groups?.includes(group))?.id||null;
 const PIPELINE_OWNED_SETTING_KEYS=new Set([
@@ -213,6 +214,9 @@ export function createSettingsFeature({api,escapeHtml,refreshUpdate,showView,toa
     $('#publishingManager').classList.toggle('active',activeGroup==='publishing');
     $('#publishingR2Manager').classList.toggle('active',activeGroup==='publishing');
     $('#cloudflareDeployManager').classList.toggle('active',activeGroup==='sharing');
+    $('#readerManager').classList.toggle('active',activeGroup==='reader');
+    $('#savePythonSettings').hidden=$('#resetPythonSettings').hidden=activeGroup==='reader';
+    if(activeGroup!=='reader'&&$('#readerToken'))$('#readerToken').value='';
     const renderSetting=item=>{
       if(item.key==='image_markers')return `<div class="setting-row image-marker-setting"><span><strong id="imageMarkerSettingLabel">${escapeHtml(item.label)}</strong><small id="imageMarkerSettingHint">${escapeHtml(item.description)} Mặc định: Tắt.</small></span><label class="switch"><input data-python-setting="image_markers" type="checkbox" role="switch" aria-labelledby="imageMarkerSettingLabel" aria-describedby="imageMarkerSettingHint" ${item.value==='on'?'checked':''}><i aria-hidden="true"></i></label></div>`;
       const control=item.type==='select'

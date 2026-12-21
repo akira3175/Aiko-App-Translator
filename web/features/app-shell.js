@@ -37,7 +37,7 @@ export function createAppShellFeature({api,escapeHtml,navigationCounts,onSakugaV
     {id:'mikan-breeze',name:'Mikan Breeze',description:'Cam quýt tươi sáng',color:'#f6f7f9'},
     {id:'sakuga-paper',name:'Sakuga Paper',description:'Giấy vẽ anime nét mực đậm',color:'#fbfaff'},
   ];
-  const views = { workspace: ['BÀN DỊCH','Không gian dịch'], chapters: ['THƯ VIỆN','Kho chương'], sharing: ['R2 PRIVATE','Chia sẻ & đọc truyện'], hakoEdit: ['XUẤT BẢN','Edit chương Hako'], pipeline: ['TỰ ĐỘNG HÓA','Quy trình AI'], terminology: ['BỘ NHỚ','Thuật ngữ'], characters: ['BỘ NHỚ','Hồ sơ nhân vật'], pronouns: ['BỘ NHỚ','Xưng hô'], r19: ['BỘ LỌC TOÀN CỤC','Quản lý Dịch R19'], help: ['TRỢ GIÚP','Hướng dẫn sử dụng'], settings: ['HỆ THỐNG','Cài đặt'] };
+  const views = { workspace: ['BÀN DỊCH','Không gian dịch'], chapters: ['THƯ VIỆN','Kho chương'], sharing: ['R2 PRIVATE','Chia sẻ & đọc truyện'], devices: ['AIKO READER','Đồng bộ thiết bị'], hakoEdit: ['XUẤT BẢN','Edit chương Hako'], pipeline: ['TỰ ĐỘNG HÓA','Quy trình AI'], terminology: ['BỘ NHỚ','Thuật ngữ'], characters: ['BỘ NHỚ','Hồ sơ nhân vật'], pronouns: ['BỘ NHỚ','Xưng hô'], r19: ['BỘ LỌC TOÀN CỤC','Quản lý Dịch R19'], help: ['TRỢ GIÚP','Hướng dẫn sử dụng'], settings: ['HỆ THỐNG','Cài đặt'] };
   const featureDefinitions=[
     ['library','C','Thư viện','Ẩn, hiện truyện và mở thư mục lưu'],
     ['workspace','W','Không gian dịch','Đọc và biên tập chương song song'],
@@ -49,13 +49,14 @@ export function createAppShellFeature({api,escapeHtml,navigationCounts,onSakugaV
     ['pronouns','X','Xưng hô','Quy tắc và lịch sử xưng hô'],
     ['r19','19','Dịch R19','Quản lý bộ lọc từ toàn cục'],
     ['hakoEdit','E','Edit Hako','Đối chiếu và sửa chương trên Hako'],
-    ['sharing','R','Chia sẻ','Quản lý bản đọc riêng qua R2'],
+    ['sharing','R','Chia sẻ','Tạo liên kết chỉ đọc và quản lý bản chia sẻ'],
+    ['devices','D','Đồng bộ thiết bị','Ghép nối điện thoại để đọc và chỉnh sửa bản dịch'],
     ['help','H','Hướng dẫn','Tra cứu cách sử dụng ứng dụng'],
     ['settings','S','Cài đặt','API, model, giao diện và xuất bản'],
   ].map(([id,icon,label,description])=>({id,icon,label,description}));
   const fixedSidebarFeatures=new Set(['settings']);
   const footerSidebarFeatures=new Set(['help']);
-  const defaultPinnedFeatures=['workspace','chapters','pipeline','terminology','characters','help'];
+  const defaultPinnedFeatures=['workspace','chapters','pipeline','terminology','characters','sharing','devices','help'];
   let activeFeatureTab='pinned';
   let draggedFeatureId='';
   

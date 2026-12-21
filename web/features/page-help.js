@@ -9,6 +9,9 @@ export const pageHelp = {
     ['Chỉnh sửa bản gốc (raw)', 'Khung Bản gốc mặc định bị khóa chỉ đọc để tránh gõ nhầm khi bôi đen tra từ. Bấm Sửa gốc để mở khóa (kèm Tìm & Thay thế), sửa xong bấm Lưu gốc để tạo bản sao .bak và tự động chuẩn hoá cách dòng, xoá khoảng trống đầu dòng giống lúc nhập truyện; bấm Hủy để hoàn tác.'],
     ['Các công cụ', 'Dùng tìm kiếm chương và nút trước/tiếp để chuyển chương; Tìm trong truyện (Ctrl+Shift+F) tìm toàn dự án; Ctrl+F và Ctrl+H thao tác trong editor đang chọn; nút Kho ảnh quản lý ảnh chương.'],
     ['Lưu và chạy AI', 'Lưu bản dịch bằng nút Lưu bản dịch hoặc bật tự động lưu (sau 1,2 giây). Dịch lại (mặc định chọn sẵn Gemini Web, hỗ trợ cả 7 provider) tự sao lưu bản cũ trước khi chạy và khôi phục nếu gặp lỗi.'],
+    ['Lịch sử bản dịch', 'Bấm biểu tượng đồng hồ cạnh Hiệu đính để so sánh với bản đang mở và lấy lại từng đoạn hoặc cả chương. App giữ 50 mốc trước khi ghi đè mỗi chương, gom các lần tự lưu trong một phút. Sau khi khôi phục, dùng Ctrl+Z để hoàn tác.'],
+    ['Thay thế hàng loạt', 'Nhấn Ctrl+Shift+F, chọn phạm vi chương rồi bật Thay thế trong bản dịch. Xem trước, chọn từng chương hoặc kết quả và xác nhận. Để trống ô thay thế để xóa. Regex hỗ trợ $1, $2. Chỉ đợt gần nhất có thể hoàn tác cùng lúc, miễn là các chương chưa bị sửa tiếp.'],
+    ['Review chương', 'Kiểm tra nhanh tự quét bản đã lưu khi mở chương hoặc lưu thay đổi. Bấm Đến vị trí để xem trong bản dịch. Bỏ qua dùng chung với Quét toàn truyện. Chuyển sang AI Review để xem điểm và chủ động chạy Review lại.'],
     ['Duyệt hiệu đính', 'Diff hiển thị ngay trong trình soạn thảo bản dịch: dòng đỏ là nội dung cũ chỉ đọc, dòng xanh là bản mới có thể sửa. Bạn vẫn chọn nhiều đoạn, tìm/thay thế và dùng Ctrl+Z như bình thường; dùng Trước/Sau và menu từng block để chọn giữ bản cũ hoặc nhận đề xuất AI.'],
     ['Lưu hoặc bỏ phiên duyệt', 'Bấm Lưu bản đang duyệt để áp dụng toàn bộ nội dung bản mới, hoặc dùng Bỏ toàn bộ hiệu đính để giữ bản hiện tại. Luồng duyệt thủ công giữ nguyên bộ nhớ xưng hô cho đến khi bạn lưu.'],
     ['Review và nhật ký', 'Mở Xem review để đọc lỗi và đề xuất, lưu nội dung đã sửa trước khi Review lại. Nhật ký AI ở thanh trên lưu prompt, phản hồi và file đính kèm của các lượt gọi AI.'],
@@ -41,10 +44,17 @@ export const pageHelp = {
     ['Dữ liệu nâng cao', 'Phần JSON dùng để kiểm tra hoặc sao chép. Dùng biểu mẫu chỉnh sửa để giữ đúng cấu trúc dữ liệu.'],
   ],
   pipeline: [
+    ['Quét không dùng AI', 'Trong Kiểm tra chất lượng, quét các bản dịch đã lưu. Bấm Xem để mở chương. Lỗi thiếu ảnh, độ dài và thuật ngữ không có vị trí cụ thể sẽ mở ở đầu chương. Bỏ qua được ghi nhớ theo truyện và có thể hoàn tác trong mục Đã bỏ qua.'],
     ['Chọn nhóm công việc', 'Các tab chia tác vụ thành Dịch thuật (Dịch truyện, Dịch thủ công), Bộ nhớ (Tạo Context, Hồ sơ nhân vật), Kiểm tra chất lượng (Review toàn bộ) và Xuất bản (Đăng lên Hako).'],
     ['Cấu hình mặc định & trước khi chạy', 'Cả 7 công đoạn mặc định dùng Gemini Web (4 Hydrogen · medium) và có thể chỉnh riêng trong Cài đặt → Quy trình & Nhập truyện. Với engine Web, hãy đăng nhập sẵn trong Chrome của ứng dụng; với API/Plan/CLI, kiểm tra khóa hoặc trạng thái kết nối.'],
     ['Theo dõi tiến độ & Nhật ký AI', 'Nhật ký tác vụ hiển thị tiến trình trực tiếp. Bạn có thể mở ngăn Nhật ký AI ở thanh trên để kiểm tra đầy đủ prompt, response và file đính kèm.'],
     ['Dừng tác vụ', 'Dừng sau chương này cho phép lưu xong chương đang xử lý rồi mới dừng. Dừng ngay ngắt tiến trình hiện tại ngay lập tức.'],
+  ],
+  devices: [
+    ['Đồng bộ thiết bị', 'Aiko Reader cho phép điện thoại chỉnh sửa bản dịch. Dùng mục Chia sẻ nếu bạn chỉ muốn gửi liên kết đọc.'],
+    ['Ghép nối', 'Vào Cài đặt → Xuất bản & Chia sẻ → Aiko Reader để thiết lập một lần. Trở lại Đồng bộ thiết bị, bật đồng bộ cho truyện rồi chọn QR truyện này cho cộng tác viên hoặc QR thư viện cho thiết bị cá nhân. QR thư viện cấp quyền sửa cả truyện đồng bộ sau này. Mỗi mã dùng một lần trong 5 phút.'],
+    ['Nhận thay đổi', 'Chọn Đồng bộ ngay để nhận các sửa đổi. Nếu cùng sửa một đoạn, bấm Đối chiếu để chọn bản giữ lại.'],
+    ['Thu hồi quyền', 'Mở Thiết bị cá nhân hoặc Thiết bị của truyện và chọn Thu hồi cho từng quyền đã cấp. Các chương đã tải về vẫn còn trên điện thoại.'],
   ],
   sharing: [
     ['Chuẩn bị', 'Cài đặt R2 share mở cấu hình lưu trữ dùng cho bản đọc; có thể dùng tính năng Tự động thiết lập Cloudflare để khởi tạo nhanh từ API Token.'],

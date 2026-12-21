@@ -11,7 +11,11 @@ from http import HTTPStatus
 from urllib.parse import unquote
 from services.library.image_shelf import add_image, list_images, project_r2_image_map
 from services.library.raw_editor import save_raw_chapter
+from services.cloudflare.reader import reader_action
+from services.reviews import offline
+from services.library.replacement import batch_replace
 from services.library.search import search_chapters
+from cores.chapters.history import history
 from services.polish_review import ReviewConflict, change_review, load_review, save_translation
 
 
@@ -83,6 +87,14 @@ class ProjectRoutes:
             except ValueError as exc:
                 handler.json_response({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
             return True
+        if path.startswith("/api/translation-history/"):
+            try:
+                _, translated = self.project_folders(project)
+                target = self.safe_file(translated, unquote(path.rsplit("/", 1)[-1]))
+                handler.json_response(history(target, query.get("version", [""])[0]))
+            except (ValueError, OSError) as exc:
+                handler.json_response({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+            return True
         if path.startswith("/api/chapter/"):
             name = unquote(path.rsplit("/", 1)[-1])
             try:
@@ -132,6 +144,46 @@ class ProjectRoutes:
 
     def handle_post(self, handler, path, query):
         project = query.get("project", [""])[0]
+        if path == "/api/reader":
+            host = handler.headers.get("Host", "")
+            origin = handler.headers.get("Origin", "")
+            if (not handler.is_loopback() or host.split(":")[0] not in ("127.0.0.1", "localhost")
+                    or (origin and origin != "http://" + host)
+                    or not handler.headers.get("Content-Type", "").startswith("application/json")):
+                handler.json_response({"error": "Chỉ quản lý Reader trên PC chạy Aiko."}, HTTPStatus.FORBIDDEN)
+                return True
+            try:
+                handler.json_response(reader_action(self, project, handler.body()))
+            except (OSError, ValueError, KeyError, ImportError, EOFError) as exc:
+                handler.json_response({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+            return True
+        if path == "/api/story-replace":
+            try:
+                payload = handler.body()
+                if not isinstance(payload, dict):
+                    raise ValueError("Dữ liệu không hợp lệ.")
+                if payload.get("action") != "status" and self.active_project_job and self.active_project_job(project):
+                    raise ValueError("Hãy chờ tác vụ đang chạy trên truyện hoàn tất.")
+                _, translated = self.project_folders(project)
+                handler.json_response(batch_replace(self.safe_project(project), translated, self.safe_file, payload))
+            except (OSError, ValueError, EOFError) as exc:
+                handler.json_response({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+            return True
+        if path in {"/api/quality/scan", "/api/quality/ignore"}:
+            try:
+                root = self.safe_project(project)
+                payload = handler.body()
+                if not root.is_dir() or not isinstance(payload, dict):
+                    raise ValueError("Truyện hoặc yêu cầu không hợp lệ")
+                if path.endswith("/scan"):
+                    result = offline.scan(root, self.project_folders(project), payload.get("names"),
+                                          self.safe_file, self.read_text)
+                else:
+                    result = offline.set_ignored(root, payload.get("id"), payload.get("ignored"))
+                handler.json_response(result)
+            except (ValueError, OSError) as exc:
+                handler.json_response({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+            return True
         if path == "/api/image-shelf/upload-r2":
             try:
                 if self.upload_shelf_images is None:
@@ -261,7 +313,7 @@ class ProjectRoutes:
                 _, translated = self.project_folders(project)
                 target = self.safe_file(translated, name)
                 target.parent.mkdir(parents=True, exist_ok=True)
-                save_translation(target, str(payload.get("translated", "")))
+                save_translation(target, str(payload.get("translated", "")), payload.get("autosave") is True, payload.get("expected"))
                 handler.json_response({"ok": True, "words": self.word_count(target)})
             except (ValueError, OSError, json.JSONDecodeError) as exc:
                 handler.json_response({"error": str(exc)}, HTTPStatus.BAD_REQUEST)

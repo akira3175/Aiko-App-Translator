@@ -37,7 +37,7 @@ class UiPreferencesTests(unittest.TestCase):
             service = self.service(Path(directory))
             self.assertEqual(
                 service.ui_preferences()["sidebar"]["pinned"],
-                ["workspace", "chapters", "pipeline", "terminology", "characters", "help"],
+                ["workspace", "chapters", "pipeline", "terminology", "characters", "sharing", "devices", "help"],
             )
 
     def test_sidebar_order_round_trips_in_data(self):
@@ -52,6 +52,19 @@ class UiPreferencesTests(unittest.TestCase):
             self.assertEqual(
                 stored["sidebar"]["pinned"], ["pipeline", "workspace", "ai-log"]
             )
+
+    def test_devices_is_independent_from_sharing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            service = self.service(Path(directory))
+            for pinned in (["sharing", "devices"], ["devices"], ["sharing"]):
+                service.write_ui_preferences({"sidebar": {"pinned": pinned}})
+                self.assertEqual(pinned, service.ui_preferences()["sidebar"]["pinned"])
+        web = Path(__file__).resolve().parents[1] / "web"
+        html = (web / "index.html").read_text(encoding="utf8")
+        self.assertEqual(1, html.count('id="readerMount"'))
+        self.assertIn('id="readerMount"', html.split('id="devicesView"')[1].split('</section>')[0])
+        self.assertNotIn('id="readerMount"', html.split('id="sharingView"')[1].split('</section>')[0])
+        self.assertTrue((web / "assets/icons/devices.svg").is_file())
 
     def test_empty_sidebar_is_preserved(self):
         with tempfile.TemporaryDirectory() as directory:

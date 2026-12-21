@@ -8,10 +8,13 @@
 .nav-item[data-view="hakoEdit"], html [data-feature-icon="hakoEdit"] { --sidebar-icon: url("/assets/icons/hakoEdit.svg"); }
 .nav-item[data-view="settings"], html [data-feature-icon="settings"] { --sidebar-icon: url("/assets/icons/settings.svg"); }
 .nav-item[data-view="help"], html [data-feature-icon="help"] { --sidebar-icon: url("/assets/icons/help.svg"); }
+.nav-item[data-view="devices"], html [data-feature-icon="devices"] { --sidebar-icon: url("/assets/icons/devices.svg"); }
 .nav-item[data-view="sharing"], html [data-feature-icon="sharing"] { --sidebar-icon: url("/assets/icons/sharing.svg"); }
 .nav-item[data-view="r19"], html [data-feature-icon="r19"] { --sidebar-icon: url("/assets/icons/r19.svg"); }
 .nav-item[data-feature-action="ai-log"], html [data-feature-icon="ai-log"] { --sidebar-icon: url("/assets/icons/ai-log.svg"); }
 .sidebar #allFeaturesButton { --sidebar-icon: url("/assets/icons/all.svg"); }
+html[data-anime-illustrations="on"] .nav-item[data-view="devices"]{--anime-nav-icon:url('/assets/anime/nav-devices.svg')}
+html[data-anime-illustrations="on"] [data-feature-icon="devices"]{--anime-feature-icon:url('/assets/anime/nav-devices.svg')}
 html:not([data-anime-illustrations="on"]) .feature-row-icon[data-feature-icon],
 html:not([data-anime-illustrations="on"]) #sidebar .nav-item > .nav-icon {
   display: inline-block;

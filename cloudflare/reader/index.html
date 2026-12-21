@@ -1,0 +1,75 @@
+﻿<!doctype html>
+<html lang="vi"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14212b"><title>Aiko Reader</title>
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" sizes="48x48" href="/assets/favicon-48.png?v=2">
+<script type="module" src="/features/favicon.js"></script>
+<link rel="stylesheet" href="/reader.css"><script type="module" src="/reader.js"></script></head>
+<body>
+<header><button id="home">Mục lục</button><strong>Aiko Reader</strong><button id="sync">Đồng bộ</button><progress id="progress" value="0" max="1"></progress></header>
+<main>
+<div id="status" role="status"></div>
+<section id="connect" hidden><h1>Kết nối điện thoại</h1><p>Mở Aiko trên PC, chọn Aiko Reader và quét mã QR của truyện bằng camera điện thoại.</p>
+<form id="join"><label>Tên thiết bị<input id="label" maxlength="60" required value="Điện thoại"></label><button class="primary">Kết nối với truyện</button></form></section>
+<section id="bookshelf" hidden><h1>Thư viện</h1>
+<input id="bookSearch" type="search" placeholder="Tìm truyện…" aria-label="Tìm truyện">
+<div id="bookCards"></div><button id="unlink" hidden>Ngắt kết nối thư viện cá nhân</button></section>
+<section id="library" hidden><button id="allBooks">‹ Thư viện</button><h1 id="catalogTitle">Mục lục</h1>
+<input type="search" id="search" placeholder="Tìm chương…" aria-label="Tìm chương">
+<button id="resume" hidden></button><div id="chapters"></div><button id="forget">Xóa dữ liệu truyện trên máy này</button></section>
+<section id="reading" hidden>
+<div class="bookline"><span id="bookTitle"></span><button id="font" aria-label="Tùy chỉnh đọc">Aa</button></div>
+<button id="recoverDraft" hidden>Mở lại bản nháp</button><article id="prose"></article>
+<footer>
+<nav><button id="prev" aria-label="Chương trước">‹</button><select id="chapter" aria-label="Chọn chương"></select><button id="next" aria-label="Chương sau">›</button></nav>
+<div class="tools"><button id="raw" aria-pressed="false">Bản gốc</button><button id="mode" aria-pressed="false">Biên tập</button><button id="shelf">Kho ảnh</button><button id="copy">Sao chép</button></div>
+<div id="editBar" hidden><button id="full">Sửa cả chương</button><small>Chạm vào đoạn để sửa</small></div>
+</footer>
+</section>
+</main>
+<dialog id="sheet"><form id="edit">
+<div class="tools edit-head"><button id="cancel" type="button">Hủy</button><strong id="editTitle">Sửa đoạn</strong>
+<button class="primary" type="submit">Lưu</button></div>
+<div id="formatTools" role="group" aria-label="Định dạng văn bản">
+<button type="button" data-mark="**" aria-label="In đậm"><b>B</b></button>
+<button type="button" data-mark="*" aria-label="In nghiêng"><i>I</i></button>
+<button type="button" data-mark="~~" aria-label="Gạch ngang"><s>S</s></button>
+<button type="button" id="insert">Ảnh</button>
+<button type="button" id="undo" aria-label="Hoàn tác">↶</button>
+<button type="button" id="redo" aria-label="Làm lại">↷</button>
+</div>
+<div id="findBox" hidden>
+<div><input id="needle" placeholder="Tìm trong bản đang sửa" aria-label="Từ cần tìm"><button type="button" id="findNext">Tiếp</button></div>
+<div><input id="replacement" placeholder="Thay bằng…" aria-label="Thay bằng"><button type="button" id="replaceOne">Thay</button><button type="button" id="replaceAll">Tất cả</button></div>
+<small id="findCount" role="status"></small></div>
+<pre id="source" hidden></pre>
+<div id="live"></div>
+<textarea id="draft" aria-label="Nội dung bản dịch" rows="7"></textarea>
+<small id="draftState" role="status"></small>
+<div class="tools edit-bottom">
+<button type="button" id="sourceToggle">Bản gốc</button><button type="button" id="findToggle">Tìm &amp; thay</button>
+<button type="button" id="previewToggle" aria-pressed="true">Xem trước</button><button type="button" id="copyLine">Chép</button></div>
+</form></dialog>
+<dialog id="passage"><div class="tools"><strong>Đoạn văn</strong><button data-close>Đóng</button></div>
+<p id="excerpt"></p><button id="copyExcerpt">Sao chép</button><button id="seeOriginal">Bản gốc cả chương</button><pre id="passageSource" hidden></pre></dialog>
+<dialog id="stale"><div class="tools"><strong>Chương đã thay đổi</strong><button data-close>Đóng</button></div>
+<p>Bản nháp dựa trên phiên bản cũ. Sao chép phần cần giữ trước khi xóa nháp và sửa bản mới.</p>
+<textarea readonly id="oldDraft" aria-label="Bản nháp cũ"></textarea><details><summary>Bản hiện tại</summary><pre id="newText"></pre></details>
+<button id="copyOld">Chép nháp</button><button id="discardOld">Xóa nháp</button></dialog>
+<dialog id="conflict"><h2>Cùng sửa một đoạn</h2><p>Hãy đối chiếu trước khi chọn bản giữ lại.</p>
+<details open><summary>Trên máy chủ</summary><pre id="remote"></pre></details>
+<label>Bản trên điện thoại<textarea id="mine" rows="8"></textarea></label>
+<button id="useMine" class="primary">Lưu nội dung đã sửa</button><button id="useCloud">Dùng bản máy chủ</button><button id="later">Để sau</button></dialog>
+<dialog id="typography"><div class="tools"><h2>Hiển thị</h2><button data-close>Đóng</button></div>
+<label>Nền đọc<select id="theme"><option value="dark">Tối</option><option value="light">Sáng</option><option value="paper">Màu giấy</option></select></label>
+<label>Phông chữ<select id="family"><option value="sans">Hệ thống</option><option value="serif">Có chân</option><option value="mono">Đơn cách</option></select></label>
+<label>Cỡ chữ <output id="sizeLabel"></output><input id="size" type="range" min="15" max="30" step="1"></label>
+<label>Giãn dòng <output id="heightLabel"></output><input id="height" type="range" min="1.3" max="2.3" step=".1"></label></dialog>
+<dialog id="clipboard"><div class="tools"><h2>Sao chép</h2><button data-close>Đóng</button></div>
+<button id="rich">Bản dịch có định dạng</button><button id="markdown">Markdown bản dịch</button><button id="original">Bản gốc</button>
+<p>Ảnh riêng tư được giữ bằng mã Markdown. Ảnh công khai đi kèm liên kết.</p></dialog>
+<dialog id="gallery"><div class="tools"><h2>Kho ảnh</h2><button data-close>Đóng</button></div>
+<select id="filter" aria-label="Lọc ảnh theo chương"></select><div id="grid"></div></dialog>
+<dialog id="zoom"><div class="tools"><button id="magnify">Phóng to</button><button data-close>Đóng</button></div><div><img id="large" alt="Ảnh minh họa"></div></dialog>
+<div id="notice" role="status" hidden></div>
+</body></html>
