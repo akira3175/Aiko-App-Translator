@@ -1,7 +1,13 @@
 export type WorkspaceView = "translate" | "characters" | "context" | "pronouns" | "settings";
 export type AiTaskKind = "translate" | "polish" | "pronouns" | "review";
 
+export type ConfigTask = AiTaskKind | "characters" | "glossary";
+export type Provider = "gemini" | "deepseek" | "openrouter";
 export interface AiTaskSettings {
+  inherit?: boolean;
+  provider?: Provider;
+  thinkingLevel?: "LOW" | "MEDIUM" | "HIGH" | "AUTO" | "OFF";
+  temperature?: number;
   model: string;
   maxOutputTokens: number | null;
   systemInstruction: string;
@@ -58,7 +64,10 @@ export interface AppSettings {
   id: "app";
   model: string;
   maxOutputTokens: number;
-  tasks?: Record<AiTaskKind, AiTaskSettings>;
+  openrouterKey?: string;
+  deepseekKey?: string;
+  defaults?: AiTaskSettings;
+  tasks?: Record<ConfigTask, AiTaskSettings>;
   rememberApiKey: boolean;
   apiKey?: string;
 }

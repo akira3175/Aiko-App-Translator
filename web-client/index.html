@@ -3,7 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#101512" />
+    <meta name="theme-color" content="#0f1218" />
+    <script>
+      try {
+        const theme = localStorage.getItem("aiko-web-theme");
+        const colors = { graphite: "#181818", "quiet-light": "#f5f5f5", "github-dark": "#0d1117" };
+        if (Object.hasOwn(colors, theme)) {
+          document.documentElement.dataset.theme = theme;
+          document.querySelector('meta[name="theme-color"]').content = colors[theme];
+        }
+      } catch {}
+    </script>
     <meta name="description" content="Studio dịch tiểu thuyết chạy trực tiếp trong trình duyệt." />
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png?v=2" />
     <link rel="apple-touch-icon" href="/aiko-logo-256.png?v=2" />

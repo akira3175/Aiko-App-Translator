@@ -1,4 +1,5 @@
-import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
+import { WorkspaceContext } from "./WorkspacePreferences";
+import { useContext, forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { markdown } from "@codemirror/lang-markdown";
 import { EditorState, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, EditorView, keymap, lineNumbers, type DecorationSet } from "@codemirror/view";
@@ -63,6 +64,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(function M
   const [regexp, setRegexp] = useState(false);
   const [lineHeights, setLineHeights] = useState<number[]>([]);
   const changeRef = useRef(onChange);
+  const { prefs } = useContext(WorkspaceContext);
   const locked = readOnly || streaming;
   changeRef.current = onChange;
 
@@ -203,7 +205,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(function M
       state: EditorState.create({
         doc: value,
         extensions: [
-          lineNumbers(),
+          prefs.numbers ? lineNumbers() : [],
           history(),
           markdown(),
           search({ top: true }),
@@ -229,7 +231,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(function M
             ...historyKeymap,
             ...searchKeymap,
           ]),
-          EditorView.lineWrapping,
+          prefs.wrap ? EditorView.lineWrapping : [],
           activeStreamLineField,
           EditorState.readOnly.of(true),
           EditorView.editable.of(false),
@@ -241,7 +243,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(function M
     });
     viewRef.current = view;
     return () => view.destroy();
-  }, [locked]);
+  }, [locked, prefs.numbers, prefs.wrap]);
 
   useEffect(() => {
     const view = viewRef.current;
@@ -281,7 +283,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(function M
     const observer = new ResizeObserver(measure);
     observer.observe(textarea);
     return () => observer.disconnect();
-  }, [locked, value]);
+  }, [locked, value, prefs.size, prefs.font, prefs.spacing, prefs.numbers, prefs.wrap]);
 
   useLayoutEffect(() => {
     const textarea = textareaRef.current;
@@ -309,10 +311,10 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(function M
       <input className="native-replace-input" value={replacement} onChange={(event) => setReplacement(event.target.value)} placeholder="Thay bằng" onKeyDown={(event) => { if (event.key === "Enter") replaceCurrent(); }} />
       <button type="button" onClick={replaceCurrent}>Thay</button><button type="button" onClick={replaceAll}>Thay tất cả</button>
     </div>}
-    <div className="native-editor-body">
+    <div className={`native-editor-body${prefs.numbers ? "" : " no-numbers"}${prefs.wrap ? "" : " no-wrap"}`}>
       <div className="native-line-gutter" ref={gutterRef} aria-hidden="true">{value.split("\n").map((_line, index) => <span style={{ height: lineHeights[index] }} key={index}>{index + 1}</span>)}</div>
       <div className="native-editor-mirror" ref={mirrorRef} aria-hidden="true">{value.split("\n").map((line, index) => <div className="native-line-measure" key={index}>{line || "\u200b"}</div>)}</div>
-      <textarea ref={textareaRef} value={value} onSelect={(event) => { selectionRef.current = { start: event.currentTarget.selectionStart, end: event.currentTarget.selectionEnd, direction: event.currentTarget.selectionDirection }; }} onChange={(event) => { selectionRef.current = { start: event.currentTarget.selectionStart, end: event.currentTarget.selectionEnd, direction: event.currentTarget.selectionDirection }; commitValue(event.target.value); }} onScroll={(event) => { if (gutterRef.current) gutterRef.current.scrollTop = event.currentTarget.scrollTop; }} aria-label={label} spellCheck={false} wrap="soft" onKeyDown={(event) => {
+      <textarea ref={textareaRef} value={value} onSelect={(event) => { selectionRef.current = { start: event.currentTarget.selectionStart, end: event.currentTarget.selectionEnd, direction: event.currentTarget.selectionDirection }; }} onChange={(event) => { selectionRef.current = { start: event.currentTarget.selectionStart, end: event.currentTarget.selectionEnd, direction: event.currentTarget.selectionDirection }; commitValue(event.target.value); }} onScroll={(event) => { if (gutterRef.current) gutterRef.current.scrollTop = event.currentTarget.scrollTop; }} aria-label={label} spellCheck={false} wrap={prefs.wrap ? "soft" : "off"} onKeyDown={(event) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") { event.preventDefault(); moveHistory(event.currentTarget, event.shiftKey ? 1 : -1); return; }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y") { event.preventDefault(); moveHistory(event.currentTarget, 1); return; }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") { event.preventDefault(); setFindOpen(true); }

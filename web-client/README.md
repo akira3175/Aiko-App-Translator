@@ -1,6 +1,6 @@
 # Novel Translator Web Client
 
-Bản Web Client chạy hoàn toàn trong trình duyệt. Dữ liệu dự án được lưu bằng IndexedDB và chỉ rời thiết bị khi người dùng gửi nội dung đến Gemini API hoặc tự xuất bản sao.
+Bản Web Client chạy hoàn toàn trong trình duyệt. Dữ liệu dự án được lưu bằng IndexedDB và chỉ rời thiết bị khi người dùng gửi nội dung đến Gemini, DeepSeek hoặc OpenRouter hoặc tự xuất bản sao.
 
 ## Chức năng chính
 
@@ -10,10 +10,12 @@ Bản Web Client chạy hoàn toàn trong trình duyệt. Dữ liệu dự án �
 - Biên tập song song bản gốc và bản dịch bằng CodeMirror.
 - Dịch theo pipeline: tiêu đề và nội dung, hiệu đính, sửa chữ ngoại ngữ còn sót, cập nhật xưng hô và review.
 - Dùng ba chương dịch gần nhất làm ngữ cảnh và chỉ gửi glossary liên quan đến chương hiện tại hoặc chương kế tiếp.
-- Kiểm tra marker đầu ra, retry tối đa ba lượt và tự luân phiên nhiều Gemini API key.
-- Chỉnh riêng model, giới hạn token và system prompt cho từng tác vụ AI.
-- Mặc định dùng cùng model với app local; giới hạn token để trống cho Gemini tự chọn.
-- Tạo hồ sơ nhân vật và cập nhật Context V1 bằng Gemini.
+- Kiểm tra marker đầu ra, retry tối đa ba lượt và tự luân phiên nhiều API key riêng cho từng nhà cung cấp.
+- Trong **Thiết lập → AI và API key**, nhập mỗi khóa một dòng vào đúng ô Gemini, DeepSeek hoặc OpenRouter. Mặc định khóa chỉ được giữ trong phiên của tab. Chọn ghi nhớ để lưu các danh sách trong IndexedDB.
+- Chọn nhà cung cấp, model, Thinking, nhiệt độ và giới hạn token mặc định. Có thể nhập tên model thủ công. Với DeepSeek, tắt Thinking để chỉnh nhiệt độ.
+- Khi chọn OpenRouter, web tự tải danh mục công khai và chỉ liệt kê model văn bản miễn phí có đuôi `:free`. Chọn một model cố định để giữ văn phong hoặc chọn `openrouter/free` cho phép OpenRouter tự chọn. Dùng **Tải lại model** để cập nhật danh mục. Khi mất kết nối, lựa chọn đã lưu vẫn được giữ.
+- Mở từng tác vụ và bỏ chọn **Dùng cấu hình mặc định** để đặt riêng cho dịch, hiệu đính, glossary, hồ sơ nhân vật, xưng hô hoặc AI Review. System prompt luôn riêng theo tác vụ. Bấm **Lưu thiết lập** để giữ cấu hình.
+- Với cấu hình cũ, các tác vụ giữ model Gemini trước đây. Bật **Dùng cấu hình mặc định** cho những tác vụ muốn chuyển sang model chung.
 - Hồ sơ nhân vật chạy incremental theo batch tùy chỉnh 1–100 chương (mặc định 10), kiểm tra marker, merge theo tên và bảo toàn trường cũ.
 - Glossary chạy incremental theo batch tùy chỉnh 1–100 chương (mặc định 30), yêu cầu START/END, merge theo nguyên văn và vẫn cho phép tìm/thêm/sửa/xóa thủ công.
 - Sao lưu và khôi phục bằng ZIP tương thích dự án app local (`raw`, `translated`, `image`, `characters.md`, `char_index.yaml`, `context.yaml`, `pronouns.yaml`, `review.yaml`).

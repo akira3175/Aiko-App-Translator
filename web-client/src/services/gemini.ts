@@ -2,7 +2,9 @@ export interface GenerateOptions {
   apiKey: string;
   model: string;
   maxOutputTokens?: number | null;
-  thinkingLevel?: "LOW" | "MEDIUM" | "HIGH";
+  provider?: import("../types").Provider;
+  temperature?: number;
+  thinkingLevel?: "LOW" | "MEDIUM" | "HIGH" | "AUTO" | "OFF";
   systemInstruction: string;
   prompt: string;
   document?: { name: string; mimeType: string; content: string };
@@ -78,7 +80,8 @@ export async function generateContent(options: GenerateOptions): Promise<string>
       ] }],
       generationConfig: {
         ...(options.maxOutputTokens ? { maxOutputTokens: options.maxOutputTokens } : {}),
-        thinkingConfig: { thinkingLevel: options.thinkingLevel || "HIGH" },
+        temperature: options.temperature,
+        ...(options.thinkingLevel === "AUTO" || options.thinkingLevel === "OFF" ? {} : { thinkingConfig: { thinkingLevel: options.thinkingLevel || "HIGH" } }),
       },
       safetySettings: SAFETY_OFF,
     }),
@@ -114,7 +117,8 @@ export async function streamInteraction(options: StreamOptions): Promise<string>
       ...(options.systemInstruction ? { system_instruction: options.systemInstruction } : {}),
       generation_config: {
         ...(options.maxOutputTokens ? { max_output_tokens: options.maxOutputTokens } : {}),
-        thinking_level: (options.thinkingLevel || "HIGH").toLowerCase(),
+        temperature: options.temperature,
+        ...(options.thinkingLevel === "AUTO" || options.thinkingLevel === "OFF" ? {} : { thinking_level: (options.thinkingLevel || "HIGH").toLowerCase() }),
       },
     }),
     signal: options.signal,
@@ -257,10 +261,10 @@ export function parseTranslationResponse(value: string) {
   const titleMarker = normalized.indexOf("###TITLE###");
   const contentMarker = normalized.indexOf("###CONTENT###");
   const endMarker = normalized.lastIndexOf("###END###");
-  if (titleMarker < 0 || contentMarker <= titleMarker || endMarker <= contentMarker) throw new Error("Gemini trả về sai định dạng hoặc bị cắt giữa chừng.");
+  if (titleMarker < 0 || contentMarker <= titleMarker || endMarker <= contentMarker) throw new Error("AI trả về sai định dạng hoặc bị cắt giữa chừng.");
   const title = normalized.slice(titleMarker + "###TITLE###".length, contentMarker).trim();
   const content = normalized.slice(contentMarker + "###CONTENT###".length, endMarker).trim();
-  if (!title || !content || /<\s*(?:tiêu đề|nội dung|translated)/i.test(`${title}\n${content}`)) throw new Error("Gemini trả về placeholder hoặc nội dung rỗng.");
+  if (!title || !content || /<\s*(?:tiêu đề|nội dung|translated)/i.test(`${title}\n${content}`)) throw new Error("AI trả về placeholder hoặc nội dung rỗng.");
   return { title, content };
 }
 
@@ -403,7 +407,7 @@ export function parseReviewResponse(value: string): ReviewResult {
   const clean = value.replace(/```json\s*|\s*```/gi, "").trim();
   const start = clean.indexOf("{");
   const end = clean.lastIndexOf("}");
-  if (start < 0 || end <= start) throw new Error("Gemini trả review không có JSON hợp lệ.");
+  if (start < 0 || end <= start) throw new Error("AI trả review không có JSON hợp lệ.");
   const raw = JSON.parse(clean.slice(start, end + 1)) as Partial<ReviewResult>;
   const issues = Array.isArray(raw.issues) ? raw.issues.map((issue) => ({
     type: String(issue?.type || "khác"), severity: String(issue?.severity || ""),
