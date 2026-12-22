@@ -22,7 +22,7 @@ import {
   ClipboardText,
   DownloadSimple,
   FilePlus,
-  Key,
+  EyeSlash,
   MagnifyingGlass,
   Eye,
   PencilSimple,
@@ -346,6 +346,12 @@ export function App() {
   const [assets, setAssets] = useState<ProjectAsset[]>([]);
   const [view, setView] = useState<WorkspaceView>("translate");
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  const [revision, setRevision] = useState(0);
+  const [savedRevision, setSavedRevision] = useState(0);
+  const [saving, setSaving] = useState(false);
+  function editSetting<T>(setter: (value: T) => void) {
+    return (value: T) => { setter(value); setRevision(n => n + 1); };
+  }
   const [openrouterKey, setOpenrouterKey] = useState("");
   const [deepseekKey, setDeepseekKey] = useState("");
   const [apiKey, setApiKey] = useState("");
@@ -973,13 +979,21 @@ export function App() {
       deepseekKey: settings.rememberApiKey ? deepseekKey.trim() : undefined,
       apiKey: settings.rememberApiKey ? apiKey.trim() : undefined,
     };
-    await db.settings.put(stored);
-    for (const [provider, keys] of Object.entries({ gemini: apiKey, deepseek: deepseekKey, openrouter: openrouterKey })) {
-      const key = provider + "-api-key";
-      if (settings.rememberApiKey) sessionStorage.removeItem(key);
-      else sessionStorage.setItem(key, keys.trim());
+    if (saving) return;
+    setSaving(true);
+    try {
+      await db.settings.put(stored);
+      for (const [provider, keys] of Object.entries({ gemini: apiKey, deepseek: deepseekKey, openrouter: openrouterKey })) {
+        const key = provider + "-api-key";
+        if (settings.rememberApiKey) sessionStorage.removeItem(key);
+        else sessionStorage.setItem(key, keys.trim());
+      }
+      setSavedRevision(revision);
+    } catch {
+      setError("Không lưu được thiết lập. Hãy kiểm tra quyền lưu trữ của trình duyệt.");
+    } finally {
+      setSaving(false);
     }
-    setNotice(settings.rememberApiKey ? "Đã lưu thiết lập và API key trên thiết bị này." : "Đã lưu thiết lập. API key chỉ giữ đến khi đóng tab.");
   }
 
   async function handleExport() {
@@ -1214,7 +1228,7 @@ export function App() {
         ) : view === "pronouns" ? (
           <PronounView value={project.pronouns || ""} onChange={(pronouns) => void updateProject({ pronouns })} />
         ) : (
-          <SettingsView openrouterKey={openrouterKey} onOpenrouterKey={setOpenrouterKey} deepseekKey={deepseekKey} onDeepseekKey={setDeepseekKey} project={project} settings={settings} apiKey={apiKey} onProject={updateProject} onSettings={setSettings} onApiKey={setApiKey} onSave={() => void saveSettings()} />
+          <SettingsView saving={saving} dirty={revision !== savedRevision} openrouterKey={openrouterKey} onOpenrouterKey={editSetting(setOpenrouterKey)} deepseekKey={deepseekKey} onDeepseekKey={editSetting(setDeepseekKey)} project={project} settings={settings} apiKey={apiKey} onProject={updateProject} onSettings={editSetting(setSettings)} onApiKey={editSetting(setApiKey)} onSave={() => void saveSettings()} />
         )}
       </section>
       {deleteModalOpen && project && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setDeleteModalOpen(false); }}><section className="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="delete-project-title"><div className="confirm-icon"><Trash size={24} /></div><div><p className="eyebrow">XÓA TRUYỆN</p><h2 id="delete-project-title">Xóa “{project.name}”?</h2><p>Thao tác này sẽ xóa vĩnh viễn <strong>{chapters.length} chương</strong>, bản dịch, review, thuật ngữ, hồ sơ nhân vật, xưng hô và <strong>{assets.length} ảnh</strong> khỏi thiết bị này.</p></div><div className="confirm-warning">Không thể hoàn tác. Hãy sao lưu trước nếu bạn còn cần dữ liệu.</div><div className="confirm-actions"><button className="button outline" autoFocus onClick={() => setDeleteModalOpen(false)}>Hủy</button><button className="button destructive" onClick={() => void confirmDeleteProject()}><Trash size={17} />Xóa vĩnh viễn</button></div></section></div>}
@@ -1509,13 +1523,38 @@ function PronounView({ value, onChange }: { value: string; onChange: (value: str
   return <div className="memory-view"><div className="section-intro"><div><p className="eyebrow">BỘ NHỚ XƯNG HÔ</p><h2>Xưng hô nhân vật</h2><p>{pairs.length} cặp xưng hô · {pairs.filter((item) => item.pair.locked).length} đã khóa.</p></div><div className="head-actions"><label className="search-box"><MagnifyingGlass size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm nhân vật hoặc cách gọi" /></label></div></div><div className="pronoun-layout"><section className="pronoun-list-panel"><div className="pronoun-list-head"><strong>Danh sách xưng hô</strong><span>{visible.length}/{pairs.length}</span></div><div className="pronoun-list">{visible.length ? visible.map((item) => { const entry = item.latest.entry; const label = entry.speaker && entry.listener ? `${entry.speaker} → ${entry.listener}` : item.pair.characters?.join(" ↔ ") || item.key; return <button className={item.key === current?.key ? "pronoun-row active" : "pronoun-row"} key={item.key} onClick={() => setSelected(item.key)}><strong>{label}</strong><small>{entry.speaker_self || "?"} / {entry.speaker_to_listener || "?"} · Chương {entry.chapter_number || "—"}{item.pair.locked ? " · Đã khóa" : ""}</small></button>; }) : <div className="memory-empty">Chưa có cặp xưng hô phù hợp.</div>}</div></section><section className="pronoun-detail">{current ? <><div className="pronoun-detail-head pronoun-edit-head"><div><p className="eyebrow">QUY TẮC XƯNG HÔ</p><h3>{draft.speaker} → {draft.listener}</h3><p>Chỉnh bản ghi gần nhất và khóa nếu đã được bạn xác nhận.</p></div><button className="button outline pronoun-delete" onClick={remove}><Trash size={16} />Xóa cặp</button></div><div className="pronoun-form"><label><span>Người nói</span><input value={draft.speaker} readOnly /></label><label><span>Người nghe</span><input value={draft.listener} readOnly /></label><label><span>Tự xưng</span><input value={draft.speakerSelf} onChange={(event) => setDraft({ ...draft, speakerSelf: event.target.value })} placeholder="tôi, anh, em..." /></label><label><span>Gọi đối phương</span><input value={draft.speakerToListener} onChange={(event) => setDraft({ ...draft, speakerToListener: event.target.value })} placeholder="cậu, cô, ngài..." /></label><label className="pronoun-form-wide"><span>Trạng thái quan hệ</span><input value={draft.relationship} onChange={(event) => setDraft({ ...draft, relationship: event.target.value })} placeholder="Bạn bè, xa cách, thân thiết..." /></label><label className="pronoun-form-wide"><span>Giọng điệu</span><input value={draft.tone} onChange={(event) => setDraft({ ...draft, tone: event.target.value })} placeholder="Ấm áp, lạnh lùng, kính trọng..." /></label><label className="pronoun-lock-field"><input type="checkbox" checked={draft.locked} onChange={(event) => setDraft({ ...draft, locked: event.target.checked })} /><span><strong>Khóa quy tắc</strong><small>Pipeline dịch phải ưu tiên quy tắc bạn đã xác nhận.</small></span></label><div className="pronoun-form-actions"><button className="button primary" disabled={!draft.speakerSelf.trim() || !draft.speakerToListener.trim()} onClick={save}>Lưu quy tắc</button></div></div></> : <div className="pronoun-empty"><strong>Chưa có dữ liệu xưng hô</strong><span>Dữ liệu sẽ được tạo tự động trong pipeline dịch.</span></div>}</section></div><details className="raw-memory"><summary>Chỉnh dữ liệu YAML thô</summary><textarea value={value} onChange={(event) => onChange(event.target.value)} spellCheck={false} /></details></div>;
 }
 
-function ModelFields({ routerIds, value, update }: { routerIds: string[]; value: AiTaskSettings; update: (fields: Partial<AiTaskSettings>) => void }) {
+function ProviderKeys({ provider, keys, change }: { provider: Provider; keys: string; change: (keys: string) => void }) {
+  const [visible, setVisible] = useState(false);
+  const rows = keys.split(/\r?\n/);
+  return <div className="key-list">
+    <div className="key-title"><span>API key {providers[provider]}</span>
+      <button type="button" aria-label={visible ? "Ẩn khóa" : "Hiện khóa"} aria-pressed={visible} onClick={() => setVisible(!visible)}>
+        {visible ? <EyeSlash size={18} /> : <Eye size={18} />}
+      </button>
+    </div>
+    {rows.map((key, index) => {
+      const replace = (text: string) => change(rows.map((v,i) => i === index ? text : v).join("\n"));
+      return <div className="key-row" key={index}>
+        <input aria-label={providers[provider] + " API key " + (index + 1)} className="api-key-editor" type={visible ? "text" : "password"}
+          value={key} autoComplete="off" spellCheck={false} placeholder="Dán API key" onChange={event => replace(event.target.value)}
+          onPaste={event => {
+            const text = event.clipboardData.getData("text");
+            if (text.includes("\n")) { event.preventDefault(); replace(parseApiKeys(text).join("\n")); }
+          }} />
+        {rows.length > 1 && <button aria-label={"Xóa khóa " + (index + 1)} onClick={() => change(rows.filter((_,i) => i !== index).join("\n"))}><Trash size={16}/></button>}
+      </div>;
+    })}
+    <button className="add-key" disabled={!rows.at(-1)?.trim()} onClick={() => change(keys + "\n")}>+ Thêm khóa</button>
+  </div>;
+}
+
+function ModelFields({ mode = "all", routerIds, value, update }: { mode?: "all" | "basic" | "advanced"; routerIds: string[]; value: AiTaskSettings; update: (fields: Partial<AiTaskSettings>) => void }) {
   const provider = value.provider ?? "gemini";
   const deep = provider === "deepseek";
   const thinking = value.thinkingLevel ?? "HIGH";
   const fixedTemperature = deep && thinking !== "OFF";
   return <div className="form-grid model-fields">
-    <label><span>Nhà cung cấp</span><select value={provider} onChange={event => {
+    {mode !== "advanced" && <><label><span>Nhà cung cấp</span><select value={provider} onChange={event => {
       const next = event.target.value as Provider;
       update({ provider: next, model: models[next][0], thinkingLevel: next === "openrouter" ? "AUTO" : next === "deepseek" ? "OFF" : "HIGH" });
     }}><option value="gemini">Gemini</option><option value="deepseek">DeepSeek</option><option value="openrouter">OpenRouter</option></select></label>
@@ -1527,7 +1566,8 @@ function ModelFields({ routerIds, value, update }: { routerIds: string[]; value:
       </select>
     </label> : <label><span>Model</span><input list={"models-" + provider} value={value.model} spellCheck={false}
       placeholder="Chọn hoặc nhập model" onChange={e => update({ model: e.target.value })} /></label>}
-    <label><span>Thinking</span><select value={thinking} onChange={e => update({ thinkingLevel: e.target.value as AiTaskSettings["thinkingLevel"] })}>
+    </>}
+    {mode !== "basic" && <><label><span>Thinking</span><select value={thinking} onChange={e => update({ thinkingLevel: e.target.value as AiTaskSettings["thinkingLevel"] })}>
       <option value="AUTO">Theo model</option>{(deep || provider === "openrouter") && <option value="OFF">Tắt</option>}
       <option value="LOW">Thấp</option>{!deep && <option value="MEDIUM">Vừa</option>}<option value="HIGH">Cao</option>
     </select></label>
@@ -1535,11 +1575,13 @@ function ModelFields({ routerIds, value, update }: { routerIds: string[]; value:
       placeholder={fixedTemperature ? "Tắt Thinking để chỉnh" : "Theo model"} value={fixedTemperature ? "" : value.temperature ?? ""}
       onChange={e => update({ temperature: e.target.value ? Math.min(2, Math.max(0, Number(e.target.value))) : undefined })} /></label>
     <label><span>Token đầu ra tối đa</span><input type="number" min={1} placeholder="Theo model" value={value.maxOutputTokens ?? ""}
-      onChange={e => update({ maxOutputTokens: e.target.value ? Math.max(1, Math.trunc(Number(e.target.value))) : null })} /></label>
+      onChange={e => update({ maxOutputTokens: e.target.value ? Math.max(1, Math.trunc(Number(e.target.value))) : null })} /></label></>}
   </div>;
 }
 
-function SettingsView({ openrouterKey, onOpenrouterKey, deepseekKey, onDeepseekKey, project, settings, apiKey, onProject, onSettings, onApiKey, onSave }: { project: Project; settings: AppSettings; apiKey: string; openrouterKey: string; onOpenrouterKey: (value: string) => void; deepseekKey: string; onDeepseekKey: (value: string) => void; onProject: (fields: Partial<Project>) => void; onSettings: (value: AppSettings) => void; onApiKey: (value: string) => void; onSave: () => void }) {
+const settingsPages = ["AI & Model", "Giao diện", "Không gian dịch", "Prompt", "Nâng cao"] as const;
+
+function SettingsView({ dirty, saving, openrouterKey, onOpenrouterKey, deepseekKey, onDeepseekKey, project, settings, apiKey, onProject, onSettings, onApiKey, onSave }: { project: Project; settings: AppSettings; apiKey: string; dirty: boolean; saving: boolean; openrouterKey: string; onOpenrouterKey: (value: string) => void; deepseekKey: string; onDeepseekKey: (value: string) => void; onProject: (fields: Partial<Project>) => void; onSettings: (value: AppSettings) => void; onApiKey: (value: string) => void; onSave: () => void }) {
   const tasks = settings.tasks || DEFAULT_TASKS;
   const [routerIds, setRouterIds] = useState<string[]>([]);
   const [refresh, setRefresh] = useState(0);
@@ -1561,28 +1603,46 @@ function SettingsView({ openrouterKey, onOpenrouterKey, deepseekKey, onDeepseekK
     }).finally(() => window.clearTimeout(timer));
     return () => { active = false; window.clearTimeout(timer); controller.abort(); };
   }, [useRouter, refresh]);
-  return <div className="settings-view"><div className="settings-heading"><h2>Thiết lập</h2><p>Khóa API của bạn không được đưa vào bản sao dự án.</p></div><div className="settings-sections">
-    <section className="appearance-settings"><ThemePicker /></section>
-    <WorkspaceSettings items={navItems} />
-    <section className="settings-api ai-config">
-      <h3><Key size={20} />AI và API key</h3>
-      <div className="form-grid">
-        {(["gemini", "deepseek", "openrouter"] as const).map(provider => {
-          const [keys, change] = provider === "openrouter" ? [openrouterKey, onOpenrouterKey] : provider === "gemini" ? [apiKey, onApiKey] : [deepseekKey, onDeepseekKey];
-          return <label key={provider}><span>{providers[provider]} · {parseApiKeys(keys).length} key</span>
-            <textarea className="api-key-editor" rows={3} spellCheck={false} autoComplete="off" value={keys}
-              onChange={e => change(e.target.value)} placeholder="Mỗi API key một dòng" />
-            <datalist id={"models-" + provider}>{models[provider].map(model => <option key={model} value={model} />)}</datalist>
-          </label>;
-        })}
-        <label className="check wide"><input type="checkbox" checked={settings.rememberApiKey} onChange={e => onSettings({ ...settings, rememberApiKey: e.target.checked })} />
-          <span>Ghi nhớ khóa của các nhà cung cấp trên thiết bị này (IndexedDB)</span></label>
-      </div>
-      <h3>Cấu hình mặc định</h3>
-      <ModelFields routerIds={routerIds} value={settings.defaults!} update={fields => onSettings({ ...settings, defaults: { ...settings.defaults!, ...fields } })} />
+  const [page, setPage] = useState<typeof settingsPages[number]>("AI & Model");
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s" && !event.altKey) {
+        event.preventDefault();
+        if (!saving && !event.repeat) onSave();
+      }
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [onSave, saving]);
+  const defaultProvider = settings.defaults?.provider ?? "gemini";
+  function keyEditor(provider: Provider) {
+    const [keys, change] = provider === "openrouter" ? [openrouterKey, onOpenrouterKey] : provider === "gemini" ? [apiKey, onApiKey] : [deepseekKey, onDeepseekKey];
+    return <ProviderKeys key={provider} provider={provider} keys={keys} change={change} />;
+  }
+  return <div className="settings-view">
+    <header className="settings-heading">
+      <h2>Thiết lập</h2>
+      <small role="status" className={dirty ? "pending" : ""}>{saving ? "Đang lưu…" : dirty ? "Có thay đổi" : "Đã lưu"}</small>
+      <button className="button primary save-settings" title="Lưu thiết lập (Ctrl+S)" disabled={saving} onClick={onSave}>Lưu</button>
+    </header>
+    <div className="settings-layout">
+      <nav className="settings-nav" aria-label="Danh mục thiết lập">
+        {settingsPages.map(name => <button key={name} aria-current={page === name ? "page" : undefined}
+          onClick={event => { setPage(name); event.currentTarget.scrollIntoView({block:"nearest",inline:"nearest"}); }}>{name}</button>)}
+      </nav>
+      <div className="settings-scroll" key={page}><div className="settings-sections">
+      {page === "Giao diện" && <section className="appearance-settings"><ThemePicker /></section>}
+      {page === "Không gian dịch" && <WorkspaceSettings items={navItems} />}
+      {page === "AI & Model" && <section className="settings-api ai-config">
+      <h3>AI mặc định</h3>
+      {(["gemini", "deepseek"] as const).map(id => <datalist key={id} id={"models-" + id}>{models[id].map(model => <option key={model} value={model} />)}</datalist>)}
+      <ModelFields mode="basic" routerIds={routerIds} value={settings.defaults!} update={fields => onSettings({ ...settings, defaults: { ...settings.defaults!, ...fields } })} />
       {useRouter && <div className="router-status"><small role="status">{status}</small>
         <button className="button outline" onClick={() => setRefresh(n => n + 1)}>Tải lại model</button></div>}
-      <h3>Tùy chỉnh từng tác vụ</h3>
+      {keyEditor(defaultProvider)}
+      <div className="form-grid"><label className="check wide"><input type="checkbox" checked={settings.rememberApiKey} onChange={e => onSettings({ ...settings, rememberApiKey: e.target.checked })} />
+        <span>Ghi nhớ tất cả khóa trên thiết bị này</span></label></div>
+      <details className="task-group"><summary>Tùy chỉnh từng tác vụ</summary>
       {(Object.keys(labels) as ConfigTask[]).map(id => {
         const task = tasks[id];
         const active = resolveTask(settings, id);
@@ -1591,12 +1651,22 @@ function SettingsView({ openrouterKey, onOpenrouterKey, deepseekKey, onDeepseekK
           <summary>{labels[id]}<small>{task.inherit ? "Mặc định · " : ""}{providers[active.provider]} · {active.model || "Chưa chọn"}</small></summary>
           <label className="check"><input type="checkbox" checked={!!task.inherit} onChange={e => update({ inherit: e.target.checked })} />Dùng cấu hình mặc định</label>
           {!task.inherit && <ModelFields routerIds={routerIds} value={task} update={update} />}
+          {!task.inherit && active.provider !== defaultProvider && keyEditor(active.provider)}
           <label><span>System prompt riêng</span><textarea rows={3} value={task.systemInstruction} onChange={e => update({ systemInstruction: e.target.value })} placeholder="Để trống để dùng prompt của tác vụ" /></label>
         </details>;
       })}
-    </section>
-    <section className="prompt-settings"><div className="prompt-settings-heading"><div><h3><Sparkle size={20} />Prompt dịch</h3><p>Vai trò và nhiệm vụ mặc định của app local. Dữ liệu chương được chèn tự động.</p></div><button className="button outline" onClick={() => onProject({ promptRole: DEFAULT_TRANSLATION_ROLE, promptTask: DEFAULT_TRANSLATION_TASK })}>Khôi phục mặc định</button></div><div className="form-grid prompt-editor-grid"><label><span>Vai trò</span><textarea rows={10} value={project.promptRole ?? DEFAULT_TRANSLATION_ROLE} onChange={(event) => onProject({ promptRole: event.target.value })} spellCheck={false} /></label><label><span>Nhiệm vụ</span><textarea rows={10} value={project.promptTask ?? DEFAULT_TRANSLATION_TASK} onChange={(event) => onProject({ promptTask: event.target.value })} spellCheck={false} /></label></div></section>
-    <section className="prompt-settings"><div className="prompt-settings-heading"><div><h3><Sparkle size={20} />Prompt hiệu đính</h3><p>Chỉnh riêng cho pipeline hiệu đính của truyện hiện tại.</p></div><button className="button outline" onClick={() => onProject({ polishPromptRole: DEFAULT_POLISH_ROLE, polishPromptTask: DEFAULT_POLISH_TASK })}>Khôi phục mặc định</button></div><div className="form-grid prompt-editor-grid"><label><span>Vai trò</span><textarea rows={10} value={project.polishPromptRole ?? DEFAULT_POLISH_ROLE} onChange={(event) => onProject({ polishPromptRole: event.target.value })} spellCheck={false} /></label><label><span>Nhiệm vụ</span><textarea rows={10} value={project.polishPromptTask ?? DEFAULT_POLISH_TASK} onChange={(event) => onProject({ polishPromptTask: event.target.value })} spellCheck={false} /></label></div></section>
+      </details>
+    </section>}
+    {page === "Prompt" && <>
+    <section className="prompt-settings"><div className="prompt-settings-heading"><div><h3><Sparkle size={20} />Prompt dịch</h3></div><button className="button outline" onClick={() => onProject({ promptRole: DEFAULT_TRANSLATION_ROLE, promptTask: DEFAULT_TRANSLATION_TASK })}>Khôi phục mặc định</button></div><div className="form-grid prompt-editor-grid"><label><span>Vai trò</span><textarea rows={10} value={project.promptRole ?? DEFAULT_TRANSLATION_ROLE} onChange={(event) => onProject({ promptRole: event.target.value })} spellCheck={false} /></label><label><span>Nhiệm vụ</span><textarea rows={10} value={project.promptTask ?? DEFAULT_TRANSLATION_TASK} onChange={(event) => onProject({ promptTask: event.target.value })} spellCheck={false} /></label></div></section>
+    <section className="prompt-settings"><div className="prompt-settings-heading"><div><h3><Sparkle size={20} />Prompt hiệu đính</h3></div><button className="button outline" onClick={() => onProject({ polishPromptRole: DEFAULT_POLISH_ROLE, polishPromptTask: DEFAULT_POLISH_TASK })}>Khôi phục mặc định</button></div><div className="form-grid prompt-editor-grid"><label><span>Vai trò</span><textarea rows={10} value={project.polishPromptRole ?? DEFAULT_POLISH_ROLE} onChange={(event) => onProject({ polishPromptRole: event.target.value })} spellCheck={false} /></label><label><span>Nhiệm vụ</span><textarea rows={10} value={project.polishPromptTask ?? DEFAULT_POLISH_TASK} onChange={(event) => onProject({ polishPromptTask: event.target.value })} spellCheck={false} /></label></div></section>
+    </>}
+    {page === "Nâng cao" && <>
+      <section className="ai-config"><h3>Thông số mặc định · {providers[defaultProvider]}</h3>
+      <ModelFields mode="advanced" routerIds={routerIds} value={settings.defaults!} update={fields => onSettings({ ...settings, defaults: { ...settings.defaults!, ...fields } })} />
+      </section>
     <section className="settings-language"><h3><Translate size={20} />Ngôn ngữ dự án</h3><div className="form-grid"><label><span>Ngôn ngữ nguồn</span><input value={project.sourceLanguage} onChange={(event) => onProject({ sourceLanguage: event.target.value })} /></label><label><span>Ngôn ngữ đích</span><input value={project.targetLanguage} onChange={(event) => onProject({ targetLanguage: event.target.value })} /></label></div></section>
-  </div><button className="button primary save-settings" onClick={onSave}>Lưu thiết lập</button></div>;
+    </>}
+    </div></div></div>
+  </div>;
 }
