@@ -1,3 +1,4 @@
+import { finishTranslation } from "./services/finishTranslation";
 import { sendAIRequest, freeRouterModels, isFreeRouterId, labels, models, providers, resolveTask } from "./services/ai";
 import type { ConfigTask, Provider } from "./types";
 import { WorkspaceContext, WorkspaceSettings, PaneGrip, usePairedScroll, useWorkspacePreferences, workspaceStyle } from "./components/WorkspacePreferences";
@@ -39,7 +40,6 @@ import type { MarkdownEditorHandle } from "./components/MarkdownEditor";
 import { MarkdownPreview, markdownToClipboardHtml, markdownToPlainText } from "./components/MarkdownPreview";
 import {
   charactersPrompt,
-  containsCjkOrHangul,
   contextPrompt,
   DEFAULT_POLISH_ROLE,
   DEFAULT_POLISH_TASK,
@@ -709,9 +709,9 @@ export function App() {
     let translated: { title: string; content: string } | undefined;
     let lastError: unknown;
     for (let attempt = 0; attempt < 3; attempt += 1) {
+      let streamFrame: number | null = null;
       try {
         let streamed = "";
-        let streamFrame: number | null = null;
         let pending: ReturnType<typeof parseTranslationStream> = null;
         const renderPending = () => {
           streamFrame = null;
@@ -741,75 +741,81 @@ export function App() {
           pending = null;
           showStreamedChapter(item.id, { translatedTitle: item.title, translation: "" }, "translate", null);
         });
-        if (streamFrame !== null) window.cancelAnimationFrame(streamFrame);
         translated = parseTranslationResponse(response);
         showStreamedChapter(item.id, { translatedTitle: translated.title, translation: translated.content }, "translate", Math.max(0, translated.content.split("\n").length - 1));
         break;
       } catch (reason) {
         lastError = reason;
-        if (reason instanceof DOMException && reason.name === "AbortError") throw reason;
+        if (reason instanceof GeminiRequestError || signal.aborted) throw reason;
+      } finally {
+        if (streamFrame !== null) window.cancelAnimationFrame(streamFrame);
       }
     }
     if (!translated) throw lastError || new Error("Không thể dịch chương sau 3 lần thử.");
 
-    let content = translated.content;
-    if (taskEnabled("polish")) {
-      const polishSettings = resolveTask(settings, "polish");
-      const polish = polishPrompt(item.source, content, context, project.polishPromptRole, project.polishPromptTask);
-      const original = content;
-      let streamed = "";
-      let renderedLines = 0;
-      content = await requestAI(keyOffset + 1, { ...polishSettings, ...polish, systemInstruction: polishSettings.systemInstruction.trim() || polish.systemInstruction, document: project.characters.trim() ? { name: "characters.md", mimeType: "text/markdown", content: project.characters } : undefined, signal, onText: (delta) => {
-        streamed += delta;
-        const incoming = streamed.split("\n");
-        const ready = Math.max(0, incoming.length - 1);
-        if (ready <= renderedLines) return;
-        renderedLines = ready;
-        const next = original.split("\n");
-        for (let line = 0; line < ready; line += 1) next[line] = incoming[line];
-        showStreamedChapter(item.id, { translation: next.join("\n") }, "polish", ready - 1);
-      } }, () => {
-        streamed = "";
-        renderedLines = 0;
-        showStreamedChapter(item.id, { translation: original }, "polish", null);
-      });
-      showStreamedChapter(item.id, { translation: content }, "polish", Math.max(0, content.split("\n").length - 1));
-      for (let attempt = 0; attempt < 3 && containsCjkOrHangul(content); attempt += 1) {
-        content = await requestAI(keyOffset + attempt + 2, { ...polishSettings, systemInstruction: "Bạn sửa bản dịch còn sót chữ Hán, Nhật hoặc Hàn. Dịch hết phần còn sót sang tiếng Việt, giữ nguyên đầy đủ nội dung, Markdown ảnh và dấu hội thoại. Chỉ trả về bản dịch hoàn chỉnh.", prompt: `# Nguyên tác\n${item.source}\n\n# Bản dịch còn sót chữ ngoại ngữ\n${content}`, signal });
-      }
-      if (containsCjkOrHangul(content)) throw new Error(`${item.title} vẫn còn ký tự Hán, Nhật hoặc Hàn sau 3 lần sửa.`);
-    }
-
-    let nextPronouns = pronounMemory;
-    if (taskEnabled("pronouns")) {
-      const pronounSettings = resolveTask(settings, "pronouns");
-      const pronoun = pronounsPrompt(item.source, content, pronounMemory);
-      nextPronouns = await requestAI(keyOffset + 2, { ...pronounSettings, ...pronoun, systemInstruction: pronounSettings.systemInstruction.trim() || pronoun.systemInstruction, signal });
-    }
-
-    let review = item.review || "";
-    let localReviewData = item.localReviewData;
-    let localReviewText = item.localReviewText;
-    if (taskEnabled("review")) {
-      const reviewSettings = resolveTask(settings, "review");
-      const reviewRequest = reviewPrompt({ chapterId: item.localFileName?.replace(/\.md$/i, "") || item.id, chapterNumber: item.order, rawTitle: item.title, source: item.source, translatedTitle: translated.title, translation: content, context });
-      const response = await requestAI(keyOffset + 3, { ...reviewSettings, ...reviewRequest, systemInstruction: reviewSettings.systemInstruction.trim() || reviewRequest.systemInstruction, signal });
-      const parsed = parseReviewResponse(response);
-      review = reviewResultText(parsed);
-      localReviewText = review;
-      localReviewData = { chapter_number: item.order, score: parsed.overall_score, issue_count: parsed.issues.length, gender_ok: parsed.gender_ok, address_ok: parsed.address_ok, issues: parsed.issues, summary: parsed.summary };
-    }
-    return { chapter: { ...item, translatedTitle: translated.title, translation: content, review, localReviewData, localReviewText, updatedAt: now() }, pronouns: nextPronouns };
+    const polishSettings = resolveTask(settings, "polish");
+    let previousTranslation = item.translation;
+    return finishTranslation(item, translated, pronounMemory, {
+      signal,
+      save: async (chapter, pronouns) => {
+        await db.transaction("rw", db.chapters, db.projects, async () => {
+          const current = await db.chapters.get(chapter.id);
+          if (!current) throw new Error("Không tìm thấy chương.");
+          if (current.source !== item.source || current.translation !== previousTranslation) {
+            throw new Error("Nội dung đã thay đổi trong lúc dịch. Đã giữ bản chỉnh sửa.");
+          }
+          const { translation, translatedTitle, review, localReviewText, localReviewData, updatedAt } = chapter;
+          await db.chapters.update(chapter.id, { translation, translatedTitle, review, localReviewText, localReviewData, updatedAt });
+          const fields = pronouns === undefined ? {} : { pronouns };
+          if (!await db.projects.update(project.id, { ...fields, updatedAt: chapter.updatedAt })) throw new Error("Không tìm thấy dự án.");
+        });
+        previousTranslation = chapter.translation;
+        setChapters(items => items.map(current => current.id === chapter.id ? chapter : current));
+        if (pronouns !== undefined) setProjects(items => items.map(current => current.id === project.id ? { ...current, pronouns } : current));
+      },
+      polish: taskEnabled("polish") ? async content => {
+        const polish = polishPrompt(item.source, content, context, project.polishPromptRole, project.polishPromptTask);
+        const original = content;
+        let streamed = "";
+        let renderedLines = 0;
+        content = await requestAI(keyOffset + 1, { ...polishSettings, ...polish, systemInstruction: polishSettings.systemInstruction.trim() || polish.systemInstruction, document: project.characters.trim() ? { name: "characters.md", mimeType: "text/markdown", content: project.characters } : undefined, signal, onText: (delta) => {
+          streamed += delta;
+          const incoming = streamed.split("\n");
+          const ready = Math.max(0, incoming.length - 1);
+          if (ready <= renderedLines) return;
+          renderedLines = ready;
+          const next = original.split("\n");
+          for (let line = 0; line < ready; line += 1) next[line] = incoming[line];
+          showStreamedChapter(item.id, { translation: next.join("\n") }, "polish", ready - 1);
+        } }, () => {
+          streamed = "";
+          renderedLines = 0;
+          showStreamedChapter(item.id, { translation: original }, "polish", null);
+        });
+        showStreamedChapter(item.id, { translation: content }, "polish", Math.max(0, content.split("\n").length - 1));
+        return content;
+      } : undefined,
+      repair: (content, attempt) => requestAI(keyOffset + attempt + 2, { ...polishSettings, systemInstruction: "Bạn sửa bản dịch còn sót chữ Hán, Nhật hoặc Hàn. Dịch hết phần còn sót sang tiếng Việt, giữ nguyên đầy đủ nội dung, Markdown ảnh và dấu hội thoại. Chỉ trả về bản dịch hoàn chỉnh.", prompt: `# Nguyên tác\n${item.source}\n\n# Bản dịch còn sót chữ ngoại ngữ\n${content}`, signal }),
+      pronouns: taskEnabled("pronouns") ? async content => {
+        const pronounSettings = resolveTask(settings, "pronouns");
+        const pronoun = pronounsPrompt(item.source, content, pronounMemory);
+        return requestAI(keyOffset + 2, { ...pronounSettings, ...pronoun, systemInstruction: pronounSettings.systemInstruction.trim() || pronoun.systemInstruction, signal });
+      } : undefined,
+      review: taskEnabled("review") ? async content => {
+        const reviewSettings = resolveTask(settings, "review");
+        const reviewRequest = reviewPrompt({ chapterId: item.localFileName?.replace(/\.md$/i, "") || item.id, chapterNumber: item.order, rawTitle: item.title, source: item.source, translatedTitle: translated.title, translation: content, context });
+        const response = await requestAI(keyOffset + 3, { ...reviewSettings, ...reviewRequest, systemInstruction: reviewSettings.systemInstruction.trim() || reviewRequest.systemInstruction, signal });
+        const parsed = parseReviewResponse(response);
+        const review = reviewResultText(parsed);
+        const localReviewData = { chapter_number: item.order, score: parsed.overall_score, issue_count: parsed.issues.length, gender_ok: parsed.gender_ok, address_ok: parsed.address_ok, issues: parsed.issues, summary: parsed.summary };
+        return { review, localReviewText: review, localReviewData };
+      } : undefined,
+    });
   }
 
-  async function persistPipelineResult(result: Awaited<ReturnType<typeof translateChapterPipeline>>) {
-    if (!project) return;
-    await db.transaction("rw", db.chapters, db.projects, async () => {
-      await db.chapters.put(result.chapter);
-      await db.projects.update(project.id, { pronouns: result.pronouns, updatedAt: now() });
-    });
-    setChapters((items) => items.map((item) => item.id === result.chapter.id ? result.chapter : item));
-    setProjects((items) => items.map((item) => item.id === project.id ? { ...item, pronouns: result.pronouns, updatedAt: now() } : item));
+  async function restoreSavedChapter(id: string) {
+    const saved = await db.chapters.get(id);
+    if (saved) setChapters(items => items.map(item => item.id === id ? saved : item));
   }
 
   async function translateSelectedChapter() {
@@ -822,10 +828,11 @@ export function App() {
     try {
       const index = chapters.findIndex((item) => item.id === chapter.id);
       const result = await translateChapterPipeline(chapter, index, chapters, 0, controller.signal, project?.pronouns || "");
-      await persistPipelineResult(result);
-      setNotice("Đã dịch, hiệu đính, cập nhật xưng hô và review chương.");
+      setNotice(result.needsCheck
+        ? "Đã lưu bản dịch. Cần kiểm tra ký tự Hán, Nhật hoặc Hàn còn sót."
+        : "Đã lưu bản dịch và hoàn tất các tác vụ đã bật.");
     } catch (reason) {
-      setChapters((items) => items.map((item) => item.id === chapter.id ? chapter : item));
+      await restoreSavedChapter(chapter.id);
       if (reason instanceof DOMException && reason.name === "AbortError") setNotice("Đã dừng tác vụ.");
       else setError(reason instanceof Error ? reason.message : "Pipeline dịch thất bại.");
     } finally {
@@ -942,6 +949,7 @@ export function App() {
     setBusy("translate-all");
     setError("");
     let activeItem: Chapter | null = null;
+    const needsCheck: number[] = [];
     try {
       let workingChapters = [...chapters];
       let pronounMemory = project.pronouns || "";
@@ -952,13 +960,14 @@ export function App() {
         setNotice(`Pipeline ${index + 1}/${queue.length}: ${item.title}`);
         const itemIndex = workingChapters.findIndex((current) => current.id === item.id);
         const result = await translateChapterPipeline(item, itemIndex, workingChapters, index, controller.signal, pronounMemory);
-        await persistPipelineResult(result);
+        if (result.needsCheck) needsCheck.push(item.order);
         pronounMemory = result.pronouns;
         workingChapters = workingChapters.map((current) => current.id === result.chapter.id ? result.chapter : current);
       }
-      setNotice(`Đã hoàn tất pipeline cho ${queue.length} chương.`);
+      const warning = needsCheck.length ? " Kiểm tra ký tự Hán, Nhật hoặc Hàn ở chương " + needsCheck.join(", ") + "." : "";
+      setNotice("Đã lưu " + queue.length + " chương." + warning);
     } catch (reason) {
-      if (activeItem) setChapters((items) => items.map((item) => item.id === activeItem?.id ? activeItem : item));
+      if (activeItem) await restoreSavedChapter(activeItem.id);
       if (reason instanceof DOMException && reason.name === "AbortError") setNotice("Đã dừng dịch đến hết sau chương vừa hoàn thành.");
       else setError(reason instanceof Error ? reason.message : "Dịch đến hết thất bại.");
     } finally {

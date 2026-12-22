@@ -16,7 +16,7 @@ export interface StreamOptions extends GenerateOptions {
 }
 
 interface GeminiResponse {
-  candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+  candidates?: Array<{ finishReason?: string; content?: { parts?: Array<{ text?: string }> } }>;
   promptFeedback?: { blockReason?: string };
   error?: { message?: string };
 }
@@ -90,6 +90,8 @@ export async function generateContent(options: GenerateOptions): Promise<string>
 
   const data = (await response.json()) as GeminiResponse;
   if (!response.ok) throw new GeminiRequestError(data.error?.message || `Gemini trả về HTTP ${response.status}.`, response.status);
+  const finish = data.candidates?.[0]?.finishReason;
+  if (finish && finish !== "STOP") throw new Error("Gemini dừng trước khi hoàn tất (" + finish + ").");
   const text = data.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("").trim();
   if (!text) {
     const reason = data.promptFeedback?.blockReason;
