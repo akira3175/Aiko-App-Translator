@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { chatCompletion, freeRouterModels, resolveTask } from "./ai";
+import { sendAIRequest, chatCompletion, freeRouterModels, resolveTask } from "./ai";
 import type { AppSettings } from "../types";
 
 const base = { apiKey: "dummy", model: "deepseek-flash", systemInstruction: "Translate", prompt: "hello" };
@@ -72,5 +72,35 @@ describe("OpenRouter free models", () => {
     expect(body.provider.max_price).toEqual({ prompt: 0, completion: 0, request: 0 });
     expect(body.reasoning.effort).toBe("low");
     expect(body.thinking).toBeUndefined();
+  });
+});
+
+describe("Gemini streaming preference", () => {
+  it.each([undefined, false, true])("routes Gemini with streaming set to %s", async enabled => {
+    const mock = vi.fn().mockResolvedValue(enabled
+      ? new Response('data: {"event_type":"step.delta","delta":{"type":"text","text":"ok"}}\n\ndata: {"event_type":"interaction.completed"}\n\n')
+      : Response.json({ candidates: [{ content: { parts: [{ text: "ok" }] } }] }));
+    vi.stubGlobal("fetch", mock);
+    const reset = vi.fn(), onText = vi.fn();
+    expect(await sendAIRequest({ ...base, model: "gemini-4-hydrogen", onText }, enabled, reset)).toBe("ok");
+    expect(mock.mock.calls[0][0]).toContain(enabled ? "/interactions?" : ":generateContent");
+    expect(reset).toHaveBeenCalledTimes(enabled ? 1 : 0);
+    expect(onText).toHaveBeenCalledTimes(enabled ? 1 : 0);
+  });
+
+  it("keeps non-streaming Gemini tasks on generateContent", async () => {
+    const mock = vi.fn().mockResolvedValue(Response.json({ candidates: [{ content: { parts: [{ text: "ok" }] } }] }));
+    vi.stubGlobal("fetch", mock);
+    await sendAIRequest({ ...base, model: "gemini" }, true);
+    expect(mock.mock.calls[0][0]).toContain(":generateContent");
+  });
+
+  it.each(["deepseek", "openrouter"] as const)("retains %s streaming", async provider => {
+    const mock = vi.fn().mockResolvedValue(new Response('data: {"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}\n'));
+    vi.stubGlobal("fetch", mock);
+    const onText = vi.fn();
+    await sendAIRequest({ ...base, provider, model: provider === "deepseek" ? base.model : "openrouter/free", onText }, false);
+    expect(onText).toHaveBeenCalledWith("ok");
+    expect(JSON.parse(mock.mock.calls[0][1].body).stream).toBe(true);
   });
 });

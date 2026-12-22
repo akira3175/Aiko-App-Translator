@@ -1,4 +1,4 @@
-import { GeminiRequestError, type GenerateOptions } from "./gemini";
+import { generateContent, streamInteraction, GeminiRequestError, type GenerateOptions } from "./gemini";
 import type { AiTaskSettings, AppSettings, ConfigTask, Provider } from "../types";
 
 export const providers = { gemini: "Gemini", deepseek: "DeepSeek", openrouter: "OpenRouter" };
@@ -108,4 +108,17 @@ export async function chatCompletion(options: GenerateOptions, onText?: (text: s
   }
   if (!finished || !result.trim()) throw new Error("Phản hồi " + name + " trống hoặc bị gián đoạn.");
   return result;
+}
+
+export function sendAIRequest(
+  request: GenerateOptions & { onText?: (text: string) => void },
+  geminiStreaming = false,
+  resetStream?: () => void,
+) {
+  const chat = request.provider === "deepseek" || request.provider === "openrouter";
+  const onText = chat || geminiStreaming ? request.onText : undefined;
+  if (onText) resetStream?.();
+  if (chat) return chatCompletion(request, onText);
+  if (onText) return streamInteraction({ ...request, onText });
+  return generateContent(request);
 }

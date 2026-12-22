@@ -68,6 +68,7 @@ export interface AppSettings {
   deepseekKey?: string;
   defaults?: AiTaskSettings;
   tasks?: Record<ConfigTask, AiTaskSettings>;
+  geminiStreaming?: boolean;
   rememberApiKey: boolean;
   apiKey?: string;
 }

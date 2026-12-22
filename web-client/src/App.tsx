@@ -1,4 +1,4 @@
-import { chatCompletion, freeRouterModels, isFreeRouterId, labels, models, providers, resolveTask } from "./services/ai";
+import { sendAIRequest, freeRouterModels, isFreeRouterId, labels, models, providers, resolveTask } from "./services/ai";
 import type { ConfigTask, Provider } from "./types";
 import { WorkspaceContext, WorkspaceSettings, PaneGrip, usePairedScroll, useWorkspacePreferences, workspaceStyle } from "./components/WorkspacePreferences";
 import workspaceIcon from "../../web/assets/icons/workspace.svg";
@@ -45,7 +45,7 @@ import {
   DEFAULT_POLISH_TASK,
   DEFAULT_TRANSLATION_ROLE,
   DEFAULT_TRANSLATION_TASK,
-  generateContent,
+  type GenerateOptions,
   GeminiRequestError,
   geminiRetryAction,
   polishPrompt,
@@ -56,7 +56,6 @@ import {
   reviewPrompt,
   reviewResultText,
   translationPrompt,
-  streamInteraction,
 } from "./services/gemini";
 import { createChapterImportPreview, parseNovelFile } from "./services/importNovel";
 import { resumeChapterId } from "./services/chapterSelection";
@@ -85,6 +84,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   maxOutputTokens: 65536,
   defaults: DEFAULT_TASKS.translate,
   tasks: DEFAULT_TASKS,
+  geminiStreaming: false,
   rememberApiKey: false,
 };
 
@@ -612,18 +612,14 @@ export function App() {
     return true;
   }
 
-  async function requestAI(startIndex: number, options: Omit<Parameters<typeof generateContent>[0], "apiKey"> & { onText?: (text: string) => void }, onAttempt?: () => void) {
+  async function requestAI(startIndex: number, options: Omit<GenerateOptions, "apiKey"> & { onText?: (text: string) => void }, onAttempt?: () => void) {
     const provider = options.provider ?? "gemini";
     const keys = keysFor(provider);
     if (!keys.length) throw new Error("Thiếu API key " + providers[provider]);
     let keyIndex = startIndex % keys.length;
     for (let retry = 0; ; retry++) {
       try {
-        onAttempt?.();
-        const request = { ...options, apiKey: keys[keyIndex] };
-        if (provider === "deepseek" || provider === "openrouter") return await chatCompletion(request, options.onText);
-        if (options.onText) return await streamInteraction({ ...request, onText: options.onText });
-        return await generateContent(request);
+        return await sendAIRequest({ ...options, apiKey: keys[keyIndex] }, settings.geminiStreaming, onAttempt);
       } catch (reason) {
         if (!(reason instanceof GeminiRequestError)) throw reason;
         const action = geminiRetryAction(reason.status);
@@ -1662,6 +1658,17 @@ function SettingsView({ dirty, saving, openrouterKey, onOpenrouterKey, deepseekK
     <section className="prompt-settings"><div className="prompt-settings-heading"><div><h3><Sparkle size={20} />Prompt hiệu đính</h3></div><button className="button outline" onClick={() => onProject({ polishPromptRole: DEFAULT_POLISH_ROLE, polishPromptTask: DEFAULT_POLISH_TASK })}>Khôi phục mặc định</button></div><div className="form-grid prompt-editor-grid"><label><span>Vai trò</span><textarea rows={10} value={project.polishPromptRole ?? DEFAULT_POLISH_ROLE} onChange={(event) => onProject({ polishPromptRole: event.target.value })} spellCheck={false} /></label><label><span>Nhiệm vụ</span><textarea rows={10} value={project.polishPromptTask ?? DEFAULT_POLISH_TASK} onChange={(event) => onProject({ polishPromptTask: event.target.value })} spellCheck={false} /></label></div></section>
     </>}
     {page === "Nâng cao" && <>
+      <section className="ai-config">
+        <h3>Gemini API</h3>
+        <div className="form-grid">
+          <label className="check wide"><input type="checkbox" checked={settings.geminiStreaming === true}
+            onChange={e => onSettings({ ...settings, geminiStreaming: e.target.checked })} />
+            <span>Streaming thử nghiệm</span></label>
+          <small className="wide">{settings.geminiStreaming
+            ? "Hiện từng phần khi dịch và hiệu đính qua Interactions API."
+            : "Nhận toàn bộ kết quả dịch và hiệu đính qua generateContent."}</small>
+        </div>
+      </section>
       <section className="ai-config"><h3>Thông số mặc định · {providers[defaultProvider]}</h3>
       <ModelFields mode="advanced" routerIds={routerIds} value={settings.defaults!} update={fields => onSettings({ ...settings, defaults: { ...settings.defaults!, ...fields } })} />
       </section>
